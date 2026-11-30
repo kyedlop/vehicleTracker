@@ -2439,7 +2439,7 @@ function renderFuelDetailsTable() {
     const distance = Number(r.dist) || 0;
     const distanceStyle = distance > 0 && distance <= 400 ? "background-color:#dcfce7;" :
       distance > 400 && distance <= 550 ? "background-color:#e9d5ff;" :
-      distance > 550 && distance < 1750 ? "background-color:#bbf7d0;" : "";
+      distance > 550 && distance < 1750 ? "background-color:#fecaca;" : "";
     return `
       <tr class="hover:bg-slate-50 whitespace-nowrap" style="${distanceStyle}">
         <td class="py-2.5 px-3 font-semibold">${fmtDate(r.date)}</td>
@@ -2514,7 +2514,9 @@ function refreshExpenseCategorySelect(selected = "") {
 function renderExpenseCategoryManager() {
   const host = document.getElementById("expenseCategoryManagerList"); if (!host) return;
   const readOnly = isReadOnlyMode();
-  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" title="Sauvegarder" aria-label="Sauvegarder" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">💾</button></div>`).join("");
+  const v = getActiveVehicle();
+  const colorMap = getExpenseCategoryColorMap((v?.expenses || []).map(e => ({...e, category: e.category || categorizeExpense(e.info)})));
+  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full shrink-0" style="background:${colorMap[cat] || '#e2e8f0'}"></span><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" title="Sauvegarder" aria-label="Sauvegarder" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">💾</button></div>`).join("");
 }
 function addExpenseCategory() {
   if (isReadOnlyMode()) return;
