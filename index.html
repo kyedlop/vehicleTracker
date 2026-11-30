@@ -904,6 +904,7 @@ function applyLanguageToDOM() {
   ["fSaveBtn", "eSaveBtn", "vSaveBtn", "bSaveBtn"].forEach(id => setText(id, t("saveBtn")));
   setText("vehiclesTabTitle", t("tabVehicles"));
   setText("vehiclesTabAddBtn", t("addVehicle"));
+  translateWholeInterface();
 }
 
 function onLanguageChange(newLang) {
@@ -920,6 +921,90 @@ function onLanguageChange(newLang) {
   applyLanguageToDOM();
   if (!document.getElementById("appView")?.classList.contains("hidden")) {
     refreshAllViews();
+  }
+}
+
+// ==================== TRADUCTION GLOBALE DE L'INTERFACE ====================
+// Les libellés statiques et dynamiques sont traduits à la demande via MyMemory
+// (service gratuit avec quota). Les résultats sont mis en cache dans le navigateur.
+const AUTO_TRANSLATE_CACHE_KEY = "autotrack_translation_cache_v1";
+const AUTO_TRANSLATE_SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA"]);
+let autoTranslateObserver = null;
+let autoTranslateQueue = Promise.resolve();
+const autoTranslateOriginals = new WeakMap();
+function getAutoTranslateCache() {
+  try { return JSON.parse(localStorage.getItem(AUTO_TRANSLATE_CACHE_KEY) || "{}"); } catch { return {}; }
+}
+function setAutoTranslateCache(cache) {
+  try { localStorage.setItem(AUTO_TRANSLATE_CACHE_KEY, JSON.stringify(cache)); } catch {}
+}
+function autoTranslateText(text, lang) {
+  const source = String(text || "");
+  const trimmed = source.trim();
+  if (!trimmed || lang === "FR" || trimmed.length < 2 || /^([\d\s.,€$%+:/()-]+)$/.test(trimmed)) return Promise.resolve(source);
+  const target = getLangMeta(lang).htmlLang;
+  const cache = getAutoTranslateCache();
+  const key = "fr|" + target + "|" + trimmed;
+  if (cache[key]) return Promise.resolve(source.replace(trimmed, cache[key]));
+  const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(trimmed.slice(0, 450)) + "&langpair=fr|" + encodeURIComponent(target);
+  return fetch(url).then(r => r.ok ? r.json() : null).then(data => {
+    const translated = data?.responseData?.translatedText;
+    if (!translated || data?.responseStatus !== 200) return source;
+    const clean = String(translated).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    cache[key] = clean; setAutoTranslateCache(cache);
+    return source.replace(trimmed, clean);
+  }).catch(() => source);
+}
+function queueAutoTranslateNode(node, lang) {
+  if (!node || !node.isConnected) return;
+  if (node.nodeType === Node.TEXT_NODE) {
+    const parent = node.parentElement;
+    if (!parent || AUTO_TRANSLATE_SKIP_TAGS.has(parent.tagName) || parent.closest("[data-no-translate],input,select,option,button[data-icon-only]")) return;
+    const original = autoTranslateOriginals.get(node) ?? node.nodeValue;
+    autoTranslateOriginals.set(node, original);
+    if (!original.trim()) return;
+    autoTranslateQueue = autoTranslateQueue.then(async () => {
+      if (!node.isConnected || getActiveLanguage() !== lang) return;
+      const translated = await autoTranslateText(original, lang);
+      if (node.isConnected && getActiveLanguage() === lang && translated !== node.nodeValue) node.nodeValue = translated;
+    });
+    return;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+  const el = node;
+  if (AUTO_TRANSLATE_SKIP_TAGS.has(el.tagName)) return;
+  ["placeholder", "title", "aria-label"].forEach(attr => {
+    if (!el.hasAttribute(attr)) return;
+    const key = "attr:" + attr;
+    const original = el.dataset["atOrig" + attr] || el.getAttribute(attr);
+    if (!el.dataset["atOrig" + attr]) el.dataset["atOrig" + attr] = original;
+    autoTranslateQueue = autoTranslateQueue.then(async () => {
+      if (!el.isConnected || getActiveLanguage() !== lang) return;
+      const translated = await autoTranslateText(original, lang);
+      if (el.isConnected && getActiveLanguage() === lang) el.setAttribute(attr, translated);
+    });
+  });
+  el.childNodes.forEach(child => queueAutoTranslateNode(child, lang));
+}
+function translateWholeInterface() {
+  const lang = getActiveLanguage();
+  if (lang === "FR") {
+    // Restaure le français d'origine pour les éléments déjà traduits.
+    document.querySelectorAll("body *").forEach(el => {
+      if (AUTO_TRANSLATE_SKIP_TAGS.has(el.tagName)) return;
+      el.childNodes.forEach(n => { if (n.nodeType === Node.TEXT_NODE && autoTranslateOriginals.has(n)) n.nodeValue = autoTranslateOriginals.get(n); });
+      ["placeholder", "title", "aria-label"].forEach(a => { const k="atOrig"+a; if(el.dataset[k]) el.setAttribute(a, el.dataset[k]); });
+    });
+    return;
+  }
+  queueAutoTranslateNode(document.body, lang);
+  if (!autoTranslateObserver) {
+    autoTranslateObserver = new MutationObserver(records => {
+      const active = getActiveLanguage();
+      if (active === "FR") return;
+      records.forEach(record => record.addedNodes.forEach(n => queueAutoTranslateNode(n, active)));
+    });
+    autoTranslateObserver.observe(document.body, { childList: true, subtree: true });
   }
 }
 
@@ -3644,7 +3729,7 @@ function resetProfileFromGoogle() {
   showToast("Champs réinitialisés avec les informations de votre compte Google.", "info");
 }
 
-document.getElementById("profileForm")?.addEventListener("submit", (e) => {
+document.getElementById("profileForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser) return;
 
@@ -3664,10 +3749,12 @@ document.getElementById("profileForm")?.addEventListener("submit", (e) => {
   try { localStorage.setItem("autotrack_lang", chosenLang); } catch {}
 
   db.users = [currentUser];
-  saveDB(true);
+  saveDB(false);
   applyLanguageToDOM();
   updateHeaderProfileUI();
   refreshAllViews();
+  // Persiste immédiatement la langue et le profil dans le fichier Supabase.
+  try { await uploadAutoTrackData(); } catch (err) { console.error("Sauvegarde du profil/langue", err); }
   closeModal("profileModal");
   showToast(t("profileSaved"), "success");
 });
