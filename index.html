@@ -526,28 +526,28 @@
             <select id="vCountry" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="France">France</option><option value="Maurice">Maurice</option><option value="Belgique">Belgique</option><option value="Suisse">Suisse</option><option value="Luxembourg">Luxembourg</option><option value="Royaume-Uni">Royaume-Uni</option><option value="Allemagne">Allemagne</option><option value="Espagne">Espagne</option><option value="Italie">Italie</option><option value="Pays-Bas">Pays-Bas</option><option value="Canada">Canada</option><option value="États-Unis">États-Unis</option><option value="Autre">Autre</option></select>
           </div>
         </div>
-        <div class="sm:col-span-1">
-          <label id="vFuelTypeLabel" class="block text-xs font-semibold text-slate-600 mb-1">Carburant / Énergie</label>
-          <input type="text" id="vFuelType" required placeholder="ex: Hybride Essence ou Électrique" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label id="vPurchasePriceLabel" class="block text-xs font-semibold text-slate-600 mb-1">Prix d'achat</label>
-            <input type="number" id="vPurchasePrice" required min="0" step="0.01" placeholder="ex: 18633" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-          </div>
-          <div>
-            <label id="vPurchaseDateLabel" class="block text-xs font-semibold text-slate-600 mb-1">Date d'achat</label>
-            <input type="date" id="vPurchaseDate" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label id="vInitialOdoLabel" class="block text-xs font-semibold text-slate-600 mb-1">Kilométrage à l'achat (km)</label>
-            <input type="number" id="vInitialOdo" required min="0" step="1" placeholder="ex: 75845" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+            <label id="vFuelTypeLabel" class="block text-xs font-semibold text-slate-600 mb-1">Carburant / Énergie</label>
+            <input type="text" id="vFuelType" required placeholder="ex: Hybride Essence ou Électrique" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
           <div>
             <label id="vNextInspLabel" class="block text-xs font-semibold text-slate-600 mb-1">Prochain contrôle technique</label>
             <input type="date" id="vNextInspectionDate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label id="vPurchasePriceLabel" class="block text-xs font-semibold text-slate-600 mb-1">Prix d'achat</label>
+          <input type="number" id="vPurchasePrice" required min="0" step="0.01" placeholder="ex: 18633" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="vPurchaseDateLabel" class="block text-xs font-semibold text-slate-600 mb-1">Date d'achat</label>
+            <input type="date" id="vPurchaseDate" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label id="vInitialOdoLabel" class="block text-xs font-semibold text-slate-600 mb-1">Kilométrage à l'achat (km)</label>
+            <input type="number" id="vInitialOdo" required min="0" step="1" placeholder="ex: 75845" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
         </div>
         <input type="hidden" id="vSaleDate" value="" />
@@ -2693,7 +2693,9 @@ function renderQuickMarketValuation(v, m) {
   const kmMax = Math.round(est.odo + 10000);
   const yearMin = Math.max(1980, est.vehicleYear - 1);
   const yearMax = est.vehicleYear + 1;
-  const query = `${v.brand || ""} ${v.model || ""} ${v.version || ""} ${v.fuelType || ""} ${yearMin}-${yearMax} ${kmMin}-${kmMax} km occasion près de moi ${countryInfo.name}`.trim();
+  // Requête volontairement courte : les plages de kilométrage sous forme "117785-137785"
+  // et l'accumulation de critères trop précis éliminaient la plupart des annonces Google.
+  const query = `${v.brand || ""} ${v.model || ""} occasion`.trim();
   const marketplaceDomains = {
     "LeBonCoin": "leboncoin.fr", "La Centrale": "lacentrale.fr", "AutoScout24 France": "autoscout24.fr",
     "AutoTrader UK": "autotrader.co.uk", "Motors.co.uk": "motors.co.uk", "CarGurus UK": "cargurus.co.uk",
@@ -2708,7 +2710,8 @@ function renderQuickMarketValuation(v, m) {
   };
   const linkFor = name => {
     const domain = marketplaceDomains[name];
-    return domain ? `https://www.google.com/search?q=${encodeURIComponent(`site:${domain} ${query}`)}` : `https://www.google.com/search?q=${encodeURIComponent(`${name} ${query}`)}`;
+    const searchTerms = domain ? `${query} site:${domain}` : `${name} ${query}`;
+    return `https://www.google.com/search?q=${encodeURIComponent(searchTerms)}`;
   };
   const placeLabel = countryInfo.name === "Maurice" ? "dans le pays du véhicule" : "dans le pays du véhicule";
 
@@ -2748,7 +2751,7 @@ function renderQuickMarketValuation(v, m) {
           <th class="py-2 px-3">Profil d'annonce</th><th class="py-2 px-3">Année recherchée</th><th class="py-2 px-3">Kilométrage recherché</th><th class="py-2 px-3">Place de marché</th><th class="py-2 px-3 text-right">Estimation indicative</th>
         </tr></thead>
         <tbody class="divide-y divide-slate-100">
-          ${est.comps.map(c => `<tr class="hover:bg-slate-50"><td class="py-2 px-3 font-medium text-slate-800">${c.label}</td><td class="py-2 px-3">${yearMin}–${yearMax}</td><td class="py-2 px-3">${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km</td><td class="py-2 px-3"><a class="font-semibold text-blue-700 underline hover:text-blue-900" href="${linkFor(c.source)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation(); window.open(this.href, '_blank', 'noopener,noreferrer'); return false;">${c.source} ↗</a></td><td class="py-2 px-3 text-right font-bold text-slate-900">${fmtEur(c.price, 0, v)}</td></tr>`).join("")}
+          ${est.comps.map(c => `<tr class="hover:bg-slate-50"><td class="py-2 px-3 font-medium text-slate-800">${c.label}</td><td class="py-2 px-3">${yearMin}–${yearMax}</td><td class="py-2 px-3">${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km</td><td class="py-2 px-3"><a class="font-semibold text-blue-700 underline hover:text-blue-900" href="${linkFor(c.source)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();">${c.source} ↗</a></td><td class="py-2 px-3 text-right font-bold text-slate-900">${fmtEur(c.price, 0, v)}</td></tr>`).join("")}
         </tbody>
       </table>
     </div>
