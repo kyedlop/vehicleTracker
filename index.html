@@ -2143,8 +2143,12 @@ function renderFuelDetailsTab() {
   }
   const trendCost100 = trendConso3M * trendPrice3M;
 
-  // Distances parcourues entre deux pleins (chaque plein est comparé au précédent).
-  const betweenFillups = m.enrichedFuel.slice(1).filter(x => x.dist > 0 && x.liters > 0).map(x => ({
+  // Distances entre deux pleins : exclure les deux premières lignes de l'historique
+  // et ignorer les intervalles supérieurs à 1 750 km.
+  const betweenFillups = m.enrichedFuel.slice(2).filter(x => {
+    const distance = Number(x.dist) || 0;
+    return distance > 0 && distance <= 1750 && Number(x.liters) > 0;
+  }).map(x => ({
     dist: Number(x.dist) || 0,
     conso100: Number(x.conso100) || 0,
     cost100: Number(x.cost100) || 0
@@ -2190,7 +2194,7 @@ function renderFuelDetailsTab() {
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
     const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
     const current = se.months.includes(currentMonth);
-    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600"} flex items-center justify-between gap-1 whitespace-nowrap"><span class="inline-flex items-center gap-1"><span class="w-4 text-center">${se.emoji}</span><span>${se.name}</span></span><span class="text-slate-800 tabular-nums">${valText}</span></div>`;
+    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600"} flex items-center justify-between gap-1 whitespace-nowrap"><span class="inline-flex items-center gap-1"><span class="w-4 text-center">${se.emoji}</span><span>${se.name}</span></span><span class="text-slate-800 tabular-nums text-right">${valText}</span></div>`;
   }).join("");
 
   document.getElementById("fuelDetailsKpis").innerHTML = `
@@ -2218,9 +2222,9 @@ function renderFuelDetailsTab() {
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">3 derniers mois : <strong class="text-amber-600">${fmtEur(trendCost100, 2, v)} / 100 km</strong></div>
       <div class="mt-2 pt-2 border-t border-slate-100 space-y-1.5">
         <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Km parcourus entre 2 pleins</div>
-        ${renderBetweenFillupLine('Minimum', minBetweenFillups)}
-        ${renderBetweenFillupLine('Moyenne', avgBetweenFillups)}
-        ${renderBetweenFillupLine('Maximum', maxBetweenFillups)}
+        ${renderBetweenFillupLine('Min', minBetweenFillups)}
+        ${renderBetweenFillupLine('Moy', avgBetweenFillups)}
+        ${renderBetweenFillupLine('Max', maxBetweenFillups)}
       </div>
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
@@ -2231,7 +2235,7 @@ function renderFuelDetailsTab() {
         <span class="text-2xl font-bold text-blue-600">${fmtNum(m.totalLiters, 2)} ${unit}</span>
       </div>
       <div class="text-xs text-slate-500 mt-1.5">${m.enrichedFuel.filter(x => x.cost > 0).length} pleins enregistrés</div>
-      <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">${fmtEur(m.totalFuelCost / Math.max(1, m.daysOwned), 2, v)} / jour en moyenne</div>
+      <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100"><strong class="text-amber-600">${fmtEur(m.totalFuelCost / Math.max(1, m.daysOwned), 2, v)} / jour</strong> en moyenne</div>
       <div class="mt-2 pt-2 border-t border-slate-100">
         <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Budget & volume par année</div>
         ${fuelByYearHtml}
