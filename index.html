@@ -104,6 +104,7 @@
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Tableau de bord</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="fuel-details" onclick="switchTab('fuel-details')">📈 Pleins & Conso</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="expenses-details" onclick="switchTab('expenses-details')">📉 Dépenses</button>
+        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="expense-categories" onclick="switchTab('expense-categories')">🏷️ Catégories</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="benefits" onclick="switchTab('benefits')">💶 Bénéfices</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="vehicles" onclick="switchTab('vehicles')">🚘 Véhicules</button>
       </div>
@@ -317,6 +318,21 @@
         </div>
       </section>
 
+      <!-- ==================== PAGE : CATÉGORIES DE DÉPENSES ==================== -->
+      <section id="tab-expense-categories" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 max-w-3xl">
+          <div class="flex items-center justify-between gap-3 mb-2">
+            <h3 class="text-base font-bold text-slate-900">🏷️ Gestion des catégories</h3>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">Ajoute une catégorie ou modifie son nom. Les dépenses déjà enregistrées seront mises à jour lors d'un renommage.</p>
+          <div class="flex gap-2 mb-4">
+            <input id="newExpenseCategory" type="text" maxlength="40" placeholder="Nouvelle catégorie" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            <button type="button" onclick="addExpenseCategory()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Ajouter</button>
+          </div>
+          <div id="expenseCategoryManagerList" class="space-y-2"></div>
+        </div>
+      </section>
+
       <!-- ==================== PAGE : BÉNÉFICES ==================== -->
       <section id="tab-benefits" class="hidden space-y-5">
         <div id="benefitKpis" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
@@ -387,12 +403,12 @@
           <div><label id="fDateLabel" class="block text-xs font-semibold text-slate-600 mb-1">Date du plein</label><input type="date" id="fDate" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
           <div><label id="fTimeLabel" class="block text-xs font-semibold text-slate-600 mb-1">Heure</label><input type="time" id="fTime" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-          <div><label id="fUnitPriceLabel" class="block text-xs font-semibold text-slate-600 mb-1">Prix au L (€/L)</label><input type="number" id="fPricePerLiter" required min="0.001" step="0.001" placeholder="ex: 1.929" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
-          <div><label id="fCostLabel" class="block text-xs font-semibold text-slate-600 mb-1">Coût total (€ / EUR)</label><input type="number" id="fCost" required min="0" step="0.01" placeholder="ex: 60.32" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
-          <div class="sm:col-span-2 flex flex-wrap items-center gap-2"><button type="button" onclick="document.getElementById('fuelReceiptCamera').click()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold">📷 Scanner le reçu (prix & total)</button><input id="fuelReceiptCamera" type="file" accept="image/*" capture="environment" class="hidden" onchange="readFuelReceiptOCR(this)" /><span id="fuelReceiptOcrStatus" class="text-xs text-slate-500" aria-live="polite"></span></div>
+        <div class="grid grid-cols-[1fr_1fr_auto] gap-2 sm:gap-3 items-end">
+          <div><label id="fUnitPriceLabel" class="block text-xs font-semibold text-slate-600 mb-1">Prix au L (€/L)</label><input type="number" id="fPricePerLiter" required min="0.001" step="0.001" placeholder="ex: 1.929" class="w-full min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div><label id="fCostLabel" class="block text-xs font-semibold text-slate-600 mb-1">Coût total (€ / EUR)</label><input type="number" id="fCost" required min="0" step="0.01" placeholder="ex: 60.32" class="w-full min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+          <div class="flex flex-col items-center gap-1"><label class="block text-xs font-semibold text-slate-600 mb-1">&nbsp;</label><button type="button" title="Scanner le reçu (prix TTC et total TTC)" aria-label="Scanner le reçu (prix TTC et total TTC)" onclick="document.getElementById('fuelReceiptCamera').click()" class="w-10 h-10 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-lg">📷</button><input id="fuelReceiptCamera" type="file" accept="image/*" capture="environment" class="hidden" onchange="readFuelReceiptOCR(this)" /></div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end"><div><label id="fOdoLabel" class="block text-xs font-semibold text-slate-600 mb-1">Compteur (km)</label><input type="number" id="fOdo" required min="0" step="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div><div><button type="button" onclick="document.getElementById('fuelOdoCamera').click()" class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold">📷 Scanner le compteur</button><input id="fuelOdoCamera" type="file" accept="image/*" capture="environment" class="hidden" onchange="readFuelOdometerOCR(this)" /></div></div>
+        <div class="grid grid-cols-[1fr_auto] gap-3 items-end"><div><label id="fOdoLabel" class="block text-xs font-semibold text-slate-600 mb-1">Compteur (km)</label><input type="number" id="fOdo" required min="0" step="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div><div><button type="button" title="Scanner le compteur" aria-label="Scanner le compteur" onclick="document.getElementById('fuelOdoCamera').click()" class="w-10 h-10 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-lg">📷</button><input id="fuelOdoCamera" type="file" accept="image/*" capture="environment" class="hidden" onchange="readFuelOdometerOCR(this)" /></div></div>
         <div id="fuelOdoOcrStatus" class="text-xs text-slate-500" aria-live="polite"></div>
         <div>
           <label id="fQtyLabel" class="block text-xs font-semibold text-slate-600 mb-1">L calculés (automatique)</label>
@@ -1057,6 +1073,7 @@ const DEFAULT_DB = {
   version: 2,
   defaultLanguage: "FR",
   defaultCurrency: "EUR",
+  expenseCategories: ["Entretien", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"],
   lastUpdated: "2026-11-21T19:00:00Z",
   users: [],
   defaultVehicleByUser: {},
@@ -1204,6 +1221,7 @@ function loadDB() {
         if (!parsed.defaultVehicleByUser || typeof parsed.defaultVehicleByUser !== "object") {
           parsed.defaultVehicleByUser = {};
         }
+        if (!Array.isArray(parsed.expenseCategories) || !parsed.expenseCategories.length) parsed.expenseCategories = ["Entretien", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"];
         parsed.vehicles.forEach(v => {
           if (v && !v.currency) {
             v.currency = parsed.defaultCurrency || "EUR";
@@ -2033,18 +2051,35 @@ function parseOcrNumber(raw) {
 async function readFuelReceiptOCR(input) {
   const file = input?.files?.[0]; if (!file) return;
   const text = await runFuelImageOCR(file, "fuelReceiptOcrStatus"); input.value = ""; if (!text) return;
-  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean), totals = [], prices = [], all = [];
+  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const candidates = { totalTtc: [], totalNet: [], totalGeneric: [], priceTtc: [], priceGeneric: [] };
+  const extract = line => (line.match(/\d[\d\s.,]*[.,]\d{1,3}/g) || []).map(parseOcrNumber).filter(n => Number.isFinite(n) && n > 0);
   for (const line of lines) {
-    const low = line.toLowerCase(), vals = (line.match(/\d+[.,]\d{1,3}/g) || []).map(parseOcrNumber).filter(Number.isFinite); all.push(...vals);
-    if (/total|montant|a payer|à payer|amount|eur|€/.test(low) && !/prix|price|\/l|litre|liter/.test(low)) totals.push(...vals.filter(n => n >= 2));
-    if (/prix|price|\/l|litre|liter|eur\s*\/\s*l/.test(low)) prices.push(...vals.filter(n => n > 0.2 && n < 20));
+    const low = line.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const vals = extract(line);
+    if (!vals.length || /\bht\b|hors taxes|excl\.?\s*tax/.test(low)) continue;
+    const isTtc = /\bttc\b|toutes taxes comprises|tax included/.test(low);
+    const isTotal = /total|montant|a payer|net a payer|amount due|grand total/.test(low);
+    const isUnitPrice = /prix|price|\/l|litre|liter|eur\s*\/\s*l/.test(low);
+    if (isTotal) {
+      const valid = vals.filter(n => n >= 2);
+      if (isTtc) candidates.totalTtc.push(...valid);
+      else if (/net a payer|amount due|a payer/.test(low)) candidates.totalNet.push(...valid);
+      else candidates.totalGeneric.push(...valid);
+    }
+    if (isUnitPrice) {
+      const valid = vals.filter(n => n > 0.2 && n < 20);
+      if (isTtc) candidates.priceTtc.push(...valid);
+      else candidates.priceGeneric.push(...valid);
+    }
   }
-  const total = totals.length ? Math.max(...totals) : all.filter(n => n >= 5).sort((a,b)=>b-a)[0];
-  const price = prices.length ? prices.sort((a,b)=>Math.abs(a-1.8)-Math.abs(b-1.8))[0] : all.filter(n => n >= 0.5 && n <= 5).sort((a,b)=>Math.abs(a-1.8)-Math.abs(b-1.8))[0];
+  const choosePrice = arr => arr.length ? arr.sort((a,b)=>Math.abs(a-1.8)-Math.abs(b-1.8))[0] : undefined;
+  const total = candidates.totalTtc.length ? Math.max(...candidates.totalTtc) : candidates.totalNet.length ? Math.max(...candidates.totalNet) : candidates.totalGeneric.length ? Math.max(...candidates.totalGeneric) : undefined;
+  const price = choosePrice(candidates.priceTtc) ?? choosePrice(candidates.priceGeneric);
   if (Number.isFinite(price)) document.getElementById("fPricePerLiter").value = price.toFixed(3);
   if (Number.isFinite(total)) document.getElementById("fCost").value = total.toFixed(2);
   updateFuelLiveCalc();
-  document.getElementById("fuelReceiptOcrStatus").textContent = Number.isFinite(price) || Number.isFinite(total) ? "Valeurs proposées : vérifie-les sur le reçu avant d'enregistrer." : "Prix et total non détectés. Saisie manuelle nécessaire.";
+  document.getElementById("fuelReceiptOcrStatus").textContent = Number.isFinite(price) || Number.isFinite(total) ? "Valeurs TTC proposées : vérifie-les sur le reçu avant d'enregistrer." : "Prix TTC et total TTC non détectés. Saisie manuelle nécessaire.";
 }
 async function readFuelOdometerOCR(input) {
   const file = input?.files?.[0]; if (!file) return;
@@ -2425,6 +2460,43 @@ function renderExpenseTable() {
   }).join("");
 }
 
+function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
+const DEFAULT_EXPENSE_CATEGORIES = ["Entretien", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"];
+function getExpenseCategories() {
+  if (!Array.isArray(db.expenseCategories) || !db.expenseCategories.length) db.expenseCategories = [...DEFAULT_EXPENSE_CATEGORIES];
+  return db.expenseCategories;
+}
+function refreshExpenseCategorySelect(selected = "") {
+  const select = document.getElementById("eCategory"); if (!select) return;
+  const cats = [...new Set([...getExpenseCategories(), ...(selected && !getExpenseCategories().includes(selected) ? [selected] : [])])];
+  select.innerHTML = cats.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join("");
+  if (selected && cats.includes(selected)) select.value = selected;
+}
+function renderExpenseCategoryManager() {
+  const host = document.getElementById("expenseCategoryManagerList"); if (!host) return;
+  const readOnly = isReadOnlyMode();
+  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">Enregistrer</button></div>`).join("");
+}
+function addExpenseCategory() {
+  if (isReadOnlyMode()) return;
+  const input = document.getElementById("newExpenseCategory"), name = (input?.value || "").trim();
+  if (!name) return showToast("Saisis un nom de catégorie.", "warning");
+  const cats = getExpenseCategories();
+  if (cats.some(c => c.toLowerCase() === name.toLowerCase())) return showToast("Cette catégorie existe déjà.", "warning");
+  cats.push(name); saveDB(true); input.value = ""; renderExpenseCategoryManager(); refreshExpenseCategorySelect();
+  showToast("Catégorie ajoutée.", "success");
+}
+function renameExpenseCategory(index) {
+  if (isReadOnlyMode()) return;
+  const cats = getExpenseCategories(), oldName = cats[index], input = document.getElementById(`expenseCategoryEdit${index}`), newName = (input?.value || "").trim();
+  if (!oldName || !newName) return showToast("Le nom de catégorie ne peut pas être vide.", "warning");
+  if (cats.some((c,i) => i !== index && c.toLowerCase() === newName.toLowerCase())) return showToast("Cette catégorie existe déjà.", "warning");
+  cats[index] = newName;
+  (db.vehicles || []).forEach(vehicle => (vehicle.expenses || []).forEach(expense => { if (expense.category === oldName) expense.category = newName; }));
+  saveDB(true); renderExpenseCategoryManager(); refreshExpenseCategorySelect(newName); refreshAllViews();
+  showToast("Catégorie modifiée.", "success");
+}
+
 function openExpenseModal(index = -1) {
   if (isReadOnlyMode()) return;
   const v = getActiveVehicle();
@@ -2437,7 +2509,7 @@ function openExpenseModal(index = -1) {
     document.getElementById("eTime").value = item.time || "";
     document.getElementById("eOdo").value = item.odometer;
     document.getElementById("eCost").value = item.cost;
-    document.getElementById("eCategory").value = item.category || categorizeExpense(item.info);
+    refreshExpenseCategorySelect(item.category || categorizeExpense(item.info));
     document.getElementById("eInfo").value = item.info;
   } else {
     document.getElementById("expenseModalTitle").textContent = "🧾 Ajouter une dépense";
@@ -2446,7 +2518,7 @@ function openExpenseModal(index = -1) {
     const m = computeVehicleMetrics(v);
     document.getElementById("eOdo").value = m.currentOdometer;
     document.getElementById("eCost").value = "";
-    document.getElementById("eCategory").value = "Entretien";
+    refreshExpenseCategorySelect("Entretien");
     document.getElementById("eInfo").value = "";
   }
   document.getElementById("expenseModal").classList.remove("hidden");
@@ -2853,9 +2925,8 @@ function renderQuickMarketValuation(v, m) {
           </label>
           <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${est.vehicleYear} • ${fmtNum(est.odo, 0)} km</span>
         </div>
-        <p class="text-xs text-slate-500 mt-1">Modèle : <strong>${est.titleBase}</strong> (${est.fuelLabel}) • Recherche d'annonces ${placeLabel}</p>
+        <p class="text-xs text-slate-500 mt-1">Modèle : <strong>${est.titleBase}</strong> (${est.fuelLabel})</p>
         <p class="text-[11px] text-slate-500 mt-1">Critères de comparaison : année ${yearMin}–${yearMax}, kilométrage ${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km (± 10 000 km). Les liens ouvrent les sites d'annonces pour comparer les offres disponibles.</p>
-        <p class="text-[11px] text-slate-500 mt-1">Estimation gratuite calculée par AutoTrack en euros, avec un coefficient indicatif selon le pays. Aucun prix d'annonce n'est récupéré automatiquement et aucun service payant n'est utilisé.</p>
       </div>
     </div>
 
@@ -3264,7 +3335,7 @@ function switchTab(tabName) {
     b.classList.toggle("border-transparent", !active);
     b.classList.toggle("text-slate-500", !active);
   });
-  ["quick", "dashboard", "fuel-details", "expenses-details", "benefits", "vehicles"].forEach(tabKey => {
+  ["quick", "dashboard", "fuel-details", "expenses-details", "expense-categories", "benefits", "vehicles"].forEach(tabKey => {
     const el = document.getElementById("tab-" + tabKey);
     if (el) el.classList.toggle("hidden", tabKey !== tabName);
   });
@@ -3273,6 +3344,7 @@ function switchTab(tabName) {
   if (tabName === "quick") renderQuickAccess();
   if (tabName === "fuel-details") renderFuelDetailsTab();
   if (tabName === "expenses-details") renderExpenseDetailsTab();
+  if (tabName === "expense-categories") renderExpenseCategoryManager();
   if (tabName === "benefits") renderBenefitsTab();
 }
 
