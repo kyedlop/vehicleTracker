@@ -146,7 +146,7 @@
           </div>
         </div>
         <div id="quickVehicleCard" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200"></div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div id="quickMaintenanceGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div id="quickOilCard" class="bg-amber-100 rounded-2xl p-5 shadow-xs border border-amber-300"></div>
           <div id="quickInspectionCard" class="bg-sky-100 rounded-2xl p-5 shadow-xs border border-sky-300"></div>
         </div>
@@ -650,6 +650,7 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
       <h3 id="benefitModalTitle" class="text-lg font-bold mb-4">Ajouter une rentrée d'argent</h3>
       <form id="benefitForm" class="space-y-4">
+        <input id="bEditIndex" type="hidden" value="">
         <div>
           <label id="bDateLabel" class="block text-xs font-semibold mb-1">Date</label>
           <input id="bDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
@@ -2525,7 +2526,7 @@ function renderQuickAccess() {
     <div class="rounded-lg border border-cyan-200 bg-cyan-50 p-2">⛽ Consommation : <strong>${fmtNum(m.avgConso100,2)} ${consoUnit} • ${fmtEur(m.fuelCostPerKm,2,v)} / km</strong></div>
     <div class="sm:col-span-2 rounded-lg border border-rose-200 bg-rose-50 p-2">💶 Coût d'utilisation : <strong>${fmtEur(m.totalCostPerDay,2,v)} / jour • ${fmtEur(m.totalCostPerKm,2,v)} / km</strong></div></div>`;
 
-  if (v.saleDate) { if (oilCard) oilCard.innerHTML = ""; if (inspectionCard) inspectionCard.innerHTML = ""; const market = document.getElementById("quickMarketValuationCard"); if (market) market.innerHTML = ""; }
+  if (v.saleDate) { const maintenanceGrid = document.getElementById("quickMaintenanceGrid"); if (maintenanceGrid) maintenanceGrid.classList.add("hidden"); if (oilCard) oilCard.innerHTML = ""; if (inspectionCard) inspectionCard.innerHTML = ""; const market = document.getElementById("quickMarketValuationCard"); if (market) { market.innerHTML = ""; market.classList.add("hidden"); } } else { const maintenanceGrid = document.getElementById("quickMaintenanceGrid"); if (maintenanceGrid) maintenanceGrid.classList.remove("hidden"); const market = document.getElementById("quickMarketValuationCard"); if (market) market.classList.remove("hidden"); }
   if (oilCard && !v.saleDate) {
     const remaining = Math.max(0, m.targetOilChangeOdo - m.currentOdometer);
     if (v.saleDate) { oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">Non Applicable</span></div>`; } else {
@@ -2560,7 +2561,7 @@ function renderQuickAccess() {
       <p class="text-sm text-sky-900 mt-2">Ajoutez la date du prochain contrôle technique dans la fiche du véhicule (onglet <strong>Véhicules</strong>).</p>`;
     } }
   }
-  if (!v.saleDate) renderQuickMarketValuation(v, m); else { const market = document.getElementById("quickMarketValuationCard"); if (market) market.innerHTML = ""; }
+  if (!v.saleDate) renderQuickMarketValuation(v, m); else { const market = document.getElementById("quickMarketValuationCard"); if (market) { market.innerHTML = ""; market.classList.add("hidden"); } }
 }
 
 function detectUserCountryInfo(v) {
@@ -2803,7 +2804,7 @@ function renderVehiclesTab() {
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-4">
           <div class="rounded-lg border border-blue-200 bg-blue-50 p-2">Prix d'achat : <strong>${fmtEur(v.purchasePrice, 2, v)}</strong></div>
-          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">${v.saleDate ? "Valeur à la vente" : "Valeur actuelle"} : <strong class="text-emerald-600">${fmtEur(v.saleDate ? (saleAmount ?? m.currentValue) : m.currentValue, 2, v)}</strong></div>
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">${v.saleDate ? "Valeur estimée à la vente" : "Valeur actuelle"} : <strong class="text-emerald-600">${fmtEur(v.saleDate ? (saleAmount ?? m.currentValue) : m.currentValue, 2, v)}</strong></div>
           <div class="rounded-lg border border-amber-200 bg-amber-50 p-2">${v.saleDate ? `<label class="flex items-center gap-2"><input type="checkbox" checked disabled> <strong>Vendu le ${new Date(v.saleDate+"T12:00:00").toLocaleDateString("fr-FR")}${saleAmount !== null ? ` à ${fmtEur(saleAmount,2,v)}` : ""}</strong></label>` : `<label class="flex items-center gap-2"><input type="checkbox" disabled> <strong>Vendu</strong></label>`}</div>
           <div class="rounded-lg border border-sky-200 bg-sky-50 p-2">Compteur : <strong>${fmtNum(m.currentOdometer, 0)} km</strong></div>
           <div class="rounded-lg border border-violet-200 bg-violet-50 p-2">Conso moy. : <strong>${fmtNum(m.avgConso100, 2)} ${consoUnit}</strong></div>
@@ -3073,10 +3074,13 @@ function renderBenefitsTab() {
   `;
 
   document.getElementById('benefitTableBody').innerHTML = list.length ? list.map((x) => {
-    const actionCell = readOnly
-      ? `<span class="text-xs text-slate-400">—</span>`
-      : `<button onclick="deleteBenefit(${v.benefits.indexOf(x)})" class="text-red-600 font-semibold cursor-pointer">${t("deleteBtn")}</button>`;
-    return `<tr><td class="py-3 px-3">${new Date(x.date + 'T00:00:00').toLocaleDateString('fr-FR')}</td><td class="py-3 px-3">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
+    const originalIndex = v.benefits.indexOf(x);
+    const isSaleBenefit = (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === x.date && Math.abs(Number(e.cost || 0) - Number(x.amount || 0)) < 0.01);
+    const canManage = !isReadOnlyMode() && (!v.saleDate || isSaleBenefit);
+    const actionCell = canManage
+      ? `<button onclick="editBenefit(${originalIndex})" class="text-blue-600 font-semibold cursor-pointer mr-2">Modifier</button><button onclick="deleteBenefit(${originalIndex})" class="text-red-600 font-semibold cursor-pointer">${t("deleteBtn")}</button>`
+      : `<span class="text-xs text-slate-400">—</span>`;
+    return `<tr><td class="py-3 px-3">${new Date(x.date + 'T00:00:00').toLocaleDateString('fr-FR')}${isSaleBenefit ? ' <span class="text-xs text-emerald-700 font-semibold">(Vente)</span>' : ''}</td><td class="py-3 px-3">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
   }).join('') : `<tr><td colspan="3" class="py-4 text-center text-slate-400">Aucune rentrée d'argent enregistrée.</td></tr>`;
 
   const dailyTotals = {};
@@ -3117,9 +3121,10 @@ function renderBenefitsTab() {
   });
 }
 
-function openBenefitModal() { if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v || v.saleDate) return; document.getElementById('bDate').value = new Date().toISOString().slice(0, 10); document.getElementById('bAmount').value = ''; document.getElementById('bSaleCheck').checked = false; document.getElementById('benefitModal').classList.remove('hidden'); }
-document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v) return; if (!Array.isArray(v.benefits)) v.benefits = []; const bDate=document.getElementById('bDate').value, bAmount=parseFloat(document.getElementById('bAmount').value); v.benefits.push({ date:bDate, amount:bAmount }); if(document.getElementById('bSaleCheck').checked){ if(!Array.isArray(v.expenses))v.expenses=[]; v.expenses.push({date:bDate,info:'Vente du véhicule',category:'Vente',cost:bAmount,odometer:0}); v.saleDate=bDate; v.soldSnapshot=computeVehicleMetrics(v); } saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t("benefitSaved"), 'success'); });
-async function deleteBenefit(idx) { if (isReadOnlyMode()) return; if (!await showConfirmDialog(t("confirmDelBenefit"))) return; const v = getActiveVehicle(); v.benefits.splice(idx, 1); saveDB(true); refreshAllViews(); showToast(t("benefitDeleted"), 'info'); }
+function openBenefitModal() { if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v || v.saleDate) return; document.getElementById('bEditIndex').value = ''; document.getElementById('benefitModalTitle').textContent = 'Ajouter une rentrée d’argent'; document.getElementById('bDate').value = new Date().toISOString().slice(0, 10); document.getElementById('bAmount').value = ''; document.getElementById('bSaleCheck').checked = false; document.getElementById('bSaleCheck').disabled = false; document.getElementById('benefitModal').classList.remove('hidden'); }
+function editBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMode() || !v.benefits?.[idx]) return; const b = v.benefits[idx]; const isSale = !!v.saleDate && (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === b.date && Math.abs(Number(e.cost || 0) - Number(b.amount || 0)) < 0.01); if (v.saleDate && !isSale) return; document.getElementById('bEditIndex').value = String(idx); document.getElementById('benefitModalTitle').textContent = isSale ? 'Modifier la vente du véhicule' : 'Modifier la rentrée d’argent'; document.getElementById('bDate').value = b.date; document.getElementById('bAmount').value = b.amount; document.getElementById('bSaleCheck').checked = isSale; document.getElementById('bSaleCheck').disabled = isSale; document.getElementById('benefitModal').classList.remove('hidden'); }
+document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); const v = getActiveVehicle(); if (!v || isReadOnlyMode()) return; if (!Array.isArray(v.benefits)) v.benefits = []; const editRaw=document.getElementById('bEditIndex').value, editIdx=editRaw === '' ? -1 : Number(editRaw), bDate=document.getElementById('bDate').value, bAmount=parseFloat(document.getElementById('bAmount').value); if (editIdx >= 0) { const b=v.benefits[editIdx]; if (!b) return; const wasSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !wasSale) return; b.date=bDate; b.amount=bAmount; if (wasSale) { const sale=(v.expenses||[]).filter(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]; if(sale){sale.date=bDate;sale.cost=bAmount;} v.saleDate=bDate; } } else { if (v.saleDate) return; v.benefits.push({date:bDate,amount:bAmount}); if(document.getElementById('bSaleCheck').checked){ if(!Array.isArray(v.expenses))v.expenses=[]; v.expenses.push({date:bDate,info:'Vente du véhicule',category:'Vente',cost:bAmount,odometer:0}); v.saleDate=bDate; v.soldSnapshot=computeVehicleMetrics(v); } } saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t('benefitSaved'), 'success'); });
+async function deleteBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMode() || !v.benefits?.[idx]) return; const b=v.benefits[idx]; const isSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !isSale) return; if (!await showConfirmDialog(t('confirmDelBenefit'))) return; v.benefits.splice(idx,1); if(isSale){ v.expenses=(v.expenses||[]).filter(e=>!(String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01)); v.saleDate=''; v.soldSnapshot=null; } saveDB(true); refreshAllViews(); showToast(t('benefitDeleted'), 'info'); }
 
 function switchTab(tabName) {
   document.querySelectorAll(".tab-btn").forEach(b => {
