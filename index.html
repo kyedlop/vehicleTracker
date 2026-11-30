@@ -544,6 +544,10 @@
             <input type="date" id="vNextInspectionDate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Date de vente (facultative)</label>
+          <input type="date" id="vSaleDate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button id="vCancelBtn" type="button" onclick="closeModal('vehicleModal')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Annuler</button>
           <button id="vSaveBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">Enregistrer</button>
@@ -1041,6 +1045,7 @@ function applySampleDataToDemoVehicle(sampleObj) {
   demoVeh.isDemo = true;
   demoVeh.isUserCreated = false;
   demoVeh.ownerId = null;
+  demoVeh.saleDate = "2026-11-23";
   if (!demoVeh.name || /^demo$/i.test(String(demoVeh.name).trim())) {
     demoVeh.name = "Véhicule Démo";
   }
@@ -1410,6 +1415,7 @@ document.getElementById("vehicleSelect")?.addEventListener("change", (e) => {
 });
 
 function computeVehicleMetrics(v) {
+  if (v && v.soldSnapshot) return v.soldSnapshot;
   const sortedFuel = [...(v.fuelLogs || [])].sort((a, b) => (Number(a.odometer) || 0) - (Number(b.odometer) || 0));
   const enrichedFuel = [];
   let totalFuelCost = 0;
@@ -2759,6 +2765,7 @@ function renderVehiclesTab() {
   const grid = document.getElementById("vehiclesListGrid");
   grid.innerHTML = visibleVehicles.map(v => {
     const m = computeVehicleMetrics(v);
+    if (v.saleDate && !v.soldSnapshot) v.soldSnapshot = m;
     const consoUnit = getConsumptionUnit(v);
     const vCurr = getVehicleCurrencyCode(v);
     const isCurrent = v.id === activeVehicleId;
@@ -2777,9 +2784,10 @@ function renderVehiclesTab() {
         <p class="text-xs text-slate-500 mb-3">
           Version : <strong>${v.version || "Technoline"}</strong> • ${v.registration ? `Immatriculation : <strong>${v.registration}</strong> • ` : ""}Année : <strong>${v.year}</strong> • Puissance : <strong>${v.power}</strong> • Carburant : <strong>${v.fuelType}</strong> • Devise : <strong>${vCurr}</strong> • Prochain CT : <strong>${inspStr}</strong>
         </p>
-        <div class="grid grid-cols-2 gap-2 text-xs mb-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-4">
           <div class="rounded-lg border border-blue-200 bg-blue-50 p-2">Prix d'achat : <strong>${fmtEur(v.purchasePrice, 2, v)}</strong></div>
           <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">Valeur actuelle : <strong class="text-emerald-600">${fmtEur(m.currentValue, 2, v)}</strong></div>
+          <div class="rounded-lg border border-amber-200 bg-amber-50 p-2">${v.saleDate ? `<label class="flex items-center gap-2"><input type="checkbox" checked disabled> <strong>Vendu le ${new Date(v.saleDate+"T12:00:00").toLocaleDateString("fr-FR")}</strong></label>` : `<label class="flex items-center gap-2"><input type="checkbox" disabled> <strong>Non vendu</strong></label>`}</div>
           <div class="rounded-lg border border-sky-200 bg-sky-50 p-2">Compteur : <strong>${fmtNum(m.currentOdometer, 0)} km</strong></div>
           <div class="rounded-lg border border-violet-200 bg-violet-50 p-2">Conso moy. : <strong>${fmtNum(m.avgConso100, 2)} ${consoUnit}</strong></div>
           <div class="col-span-2 rounded-lg border border-cyan-200 bg-cyan-50 p-2">Coût énergie / km : <strong class="text-slate-900">${fmtEur(m.fuelCostPerKm, 2, v)} / km</strong></div>
@@ -2829,6 +2837,7 @@ function openVehicleModal(vehicleId = "") {
     document.getElementById("vPurchaseDate").value = v.purchaseDate;
     document.getElementById("vInitialOdo").value = v.initialOdometer;
     document.getElementById("vNextInspectionDate").value = v.nextInspectionDate || "";
+    document.getElementById("vSaleDate").value = v.saleDate || "";
   } else {
     document.getElementById("vEditId").value = "";
     document.getElementById("vehicleModalTitle").textContent = "🚘 Ajouter un véhicule";
@@ -2845,6 +2854,7 @@ function openVehicleModal(vehicleId = "") {
     document.getElementById("vPurchaseDate").value = new Date().toISOString().slice(0, 10);
     document.getElementById("vInitialOdo").value = "0";
     document.getElementById("vNextInspectionDate").value = "";
+    document.getElementById("vSaleDate").value = "";
   }
   applyCurrencyAndUnitLabelsToDOM(vehicleId ? db.vehicles.find(x => x.id === vehicleId) : { currency: document.getElementById("vCurrency").value });
   document.getElementById("vehicleModal").classList.remove("hidden");
@@ -2876,12 +2886,16 @@ document.getElementById("vehicleForm")?.addEventListener("submit", (e) => {
     purchasePrice: parseFloat(document.getElementById("vPurchasePrice").value),
     purchaseDate: document.getElementById("vPurchaseDate").value,
     initialOdometer: parseInt(document.getElementById("vInitialOdo").value, 10),
-    nextInspectionDate: document.getElementById("vNextInspectionDate").value || ""
+    nextInspectionDate: document.getElementById("vNextInspectionDate").value || "",
+    saleDate: document.getElementById("vSaleDate").value || ""
   };
 
   if (editId) {
     const v = db.vehicles.find(x => x.id === editId && !x.isDemo);
     if (!v) return;
+    const wasSold = !!v.saleDate || !!v.soldSnapshot;
+    if (payload.saleDate && !wasSold) v.soldSnapshot = computeVehicleMetrics(v);
+    if (!payload.saleDate) v.soldSnapshot = null;
     Object.assign(v, payload, { isDemo: false, isUserCreated: true });
     setPreferredVehicleId(currentUser.id, v.id);
   } else {
