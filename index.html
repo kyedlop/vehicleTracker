@@ -112,7 +112,7 @@
     <main class="max-w-7xl mx-auto px-4 py-5">
       <!-- Bandeau mode démo / lecture seule -->
       <div id="demoReadOnlyBanner" class="mb-5 p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
-        <span>👁️ <strong>Mode démonstration (visu uniquement)</strong> : consultez le véhicule Démo. Connectez-vous avec Google pour créer votre propre véhicule.</span>
+        <span>👁️ <strong>Mode démonstration (visu uniquement)</strong> : consultez Démo. Connectez-vous avec Google pour créer votre propre véhicule.</span>
         <button type="button" onclick="openVehicleModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
           Se connecter & créer un véhicule
         </button>
@@ -990,7 +990,7 @@ function createDemoVehicleTemplate() {
     ownerId: null,
     isDemo: true,
     isUserCreated: false,
-    name: "Véhicule Démo",
+    name: "Démo",
     currency: "EUR",
     brand: "Toyota",
     model: "Auris 2",
@@ -1045,7 +1045,7 @@ function applySampleDataToDemoVehicle(sampleObj) {
   demoVeh.ownerId = null;
   demoVeh.saleDate = "2026-11-23";
   if (!demoVeh.name || /^demo$/i.test(String(demoVeh.name).trim())) {
-    demoVeh.name = "Véhicule Démo";
+    demoVeh.name = "Démo";
   }
   if (currentUser) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch {}
@@ -1095,7 +1095,7 @@ function ensureDemoVehiclePresent() {
     if (v && (v.id === "v_kimberly" || v.id === "v_demo" || v.isDemo === true)) {
       v.id = "v_demo";
       if (/kimberly/i.test(String(v.name || ""))) {
-        v.name = "Véhicule Démo";
+        v.name = "Démo";
       }
     }
   });
@@ -1161,13 +1161,13 @@ function updateReadOnlyUIState() {
   if (banner) {
     if (guest) {
       banner.classList.remove("hidden");
-      banner.innerHTML = `<span>👁️ <strong>Mode démo (visu uniquement)</strong> : consultez le véhicule Démo. Connectez-vous avec Google pour créer votre véhicule.</span>
+      banner.innerHTML = `<span>👁️ <strong>Mode démo (visu uniquement)</strong> : consultez Démo. Connectez-vous avec Google pour créer votre véhicule.</span>
         <button type="button" onclick="openVehicleModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
           Se connecter & créer un véhicule
         </button>`;
     } else if (activeVeh && activeVeh.isDemo === true) {
       banner.classList.remove("hidden");
-      banner.innerHTML = `<span>👁️ <strong>Véhicule Démo (lecture seule)</strong> : vous consultez la démo tout en gardant accès à vos véhicules.</span>
+      banner.innerHTML = `<span>👁️ <strong>Démo (lecture seule)</strong> : vous consultez la démo tout en gardant accès à vos véhicules.</span>
         <button type="button" onclick="openVehicleModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
           + Nouveau véhicule
         </button>`;
@@ -2166,7 +2166,7 @@ function renderFuelDetailsTab() {
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
     const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
     const current = se.months.includes(currentMonth);
-    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1 font-bold" : "text-slate-600"} flex items-center justify-between gap-1 whitespace-nowrap"><span class="inline-flex items-center gap-1"><span class="w-4 text-center">${se.emoji}</span><span>${se.name}${current ? " • En cours" : ""}</span></span><span class="text-slate-800 tabular-nums">${valText}</span></div>`;
+    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600"} flex items-center justify-between gap-1 whitespace-nowrap"><span class="inline-flex items-center gap-1"><span class="w-4 text-center">${se.emoji}</span><span>${se.name}</span></span><span class="text-slate-800 tabular-nums">${valText}</span></div>`;
   }).join("");
 
   document.getElementById("fuelDetailsKpis").innerHTML = `
@@ -2554,7 +2554,7 @@ function renderQuickAccess() {
           ? "Prévu aujourd'hui"
           : `Dans ${diffDays} jour(s)`;
       inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">${inspDt.toLocaleDateString("fr-FR")}</span></div>
-      <p class="text-sm text-sky-950 mt-2">${statusText} • Véhicule : <strong>${v.name}</strong></p>`;
+      <p class="text-sm text-sky-950 mt-2">${statusText}</p>`;
     } else {
       inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">Non renseignée</span></div>
       <p class="text-sm text-sky-900 mt-2">Ajoutez la date du prochain contrôle technique dans la fiche du véhicule (onglet <strong>Véhicules</strong>).</p>`;
@@ -2765,9 +2765,10 @@ function renderQuickMarketValuation(v, m) {
 
 function renderVehiclesTab() {
   ensureDemoVehiclePresent();
-  const visibleVehicles = currentUser
+  const visibleVehicles = (currentUser
     ? db.vehicles.filter(v => v.isDemo === true || v.ownerId === currentUser.id)
-    : db.vehicles.filter(v => v.isDemo === true);
+    : db.vehicles.filter(v => v.isDemo === true))
+    .sort((a, b) => Number(a.isDemo === true) - Number(b.isDemo === true));
 
   const grid = document.getElementById("vehiclesListGrid");
   grid.innerHTML = visibleVehicles.map(v => {
@@ -2789,7 +2790,9 @@ function renderVehiclesTab() {
       <div class="rounded-2xl p-5 bg-gradient-to-br from-blue-50 via-white to-emerald-50 border ${isCurrent ? "border-blue-600" : "border-slate-200"} shadow-xs">
         <div class="flex items-center justify-between gap-2 mb-2">
           <h4 class="text-base font-bold text-slate-900">${isDemoVeh ? "👁️" : "🚘"} ${v.name} (${v.brand} ${v.model}) • <span class="text-blue-700">${vCurr}</span></h4>
+          <button type="button" id="vehicleFoldBtn${visibleVehicles.indexOf(v)}" onclick="toggleVehicleDetails(${visibleVehicles.indexOf(v)})" aria-expanded="true" title="Plier les informations" class="shrink-0 w-8 h-8 rounded-lg bg-white/90 border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-lg cursor-pointer">−</button>
         </div>
+        <div id="vehicleDetails${visibleVehicles.indexOf(v)}">
         <p class="text-xs text-slate-500 mb-3">
           Version : <strong>${v.version || "Technoline"}</strong> • ${v.registration ? `Immatriculation : <strong>${v.registration}</strong> • ` : ""}Année : <strong>${v.year}</strong> • Puissance : <strong>${v.power}</strong> • Carburant : <strong>${v.fuelType}</strong> • Devise : <strong>${vCurr}</strong>${v.saleDate ? "" : ` • Prochain CT : <strong>${inspStr}</strong>`}
         </p>
@@ -2806,9 +2809,21 @@ function renderVehiclesTab() {
           <button type="button" onclick="selectVehicleFromCard('${v.id}')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">Afficher le suivi</button>
           ${manageButtons}
         </div>
+        </div>
       </div>
     `;
   }).join("");
+}
+
+function toggleVehicleDetails(index) {
+  const details = document.getElementById(`vehicleDetails${index}`);
+  const button = document.getElementById(`vehicleFoldBtn${index}`);
+  if (!details || !button) return;
+  const willCollapse = !details.classList.contains("hidden");
+  details.classList.toggle("hidden", willCollapse);
+  button.textContent = willCollapse ? "+" : "−";
+  button.title = willCollapse ? "Déplier les informations" : "Plier les informations";
+  button.setAttribute("aria-expanded", String(!willCollapse));
 }
 
 function selectVehicleFromCard(id) {
@@ -3064,12 +3079,12 @@ function renderBenefitsTab() {
     </div>
   `;
 
-  document.getElementById('benefitTableBody').innerHTML = list.length ? list.map((x) => {
+  document.getElementById('benefitTableBody').innerHTML = list.length ? [...list].sort((a, b) => b.date.localeCompare(a.date)).map((x) => {
     const originalIndex = v.benefits.indexOf(x);
     const isSaleBenefit = (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === x.date && Math.abs(Number(e.cost || 0) - Number(x.amount || 0)) < 0.01);
     const canManage = !isReadOnlyMode() && (!v.saleDate || isSaleBenefit);
     const actionCell = canManage
-      ? `<button onclick="editBenefit(${originalIndex})" class="text-blue-600 font-semibold cursor-pointer mr-2">Modifier</button><button onclick="deleteBenefit(${originalIndex})" class="text-red-600 font-semibold cursor-pointer">${t("deleteBtn")}</button>`
+      ? `<button type="button" onclick="editBenefit(${originalIndex})" title="Modifier" aria-label="Modifier" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs cursor-pointer mr-1">✏️</button><button type="button" onclick="deleteBenefit(${originalIndex})" title="Supprimer" aria-label="Supprimer" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs cursor-pointer">🗑️</button>`
       : `<span class="text-xs text-slate-400">—</span>`;
     return `<tr><td class="py-3 px-3">${new Date(x.date + 'T00:00:00').toLocaleDateString('fr-FR')}${isSaleBenefit ? ' <span class="text-xs text-emerald-700 font-semibold">(Vente)</span>' : ''}</td><td class="py-3 px-3">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
   }).join('') : `<tr><td colspan="3" class="py-4 text-center text-slate-400">Aucune rentrée d'argent enregistrée.</td></tr>`;
