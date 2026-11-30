@@ -521,6 +521,10 @@
           </div>
         </div>
         <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Pays</label>
+          <input type="text" id="vCountry" required placeholder="ex: France, Maurice" value="France" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
           <label id="vFuelTypeLabel" class="block text-xs font-semibold text-slate-600 mb-1">Carburant / Énergie</label>
           <input type="text" id="vFuelType" required placeholder="ex: Hybride Essence ou Électrique" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
         </div>
@@ -615,7 +619,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Pays</label>
-          <input type="text" id="pCountry" placeholder="ex: France, Maurice" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+
         </div>
 
         <div>
@@ -1233,7 +1237,7 @@ function saveDB(markDirty = true) {
   db.lastUpdated = new Date().toISOString();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   if (markDirty) {
-    document.getElementById("unsavedBanner")?.classList.remove("hidden");
+    document.getElementById("unsavedBanner")?.classList.add("hidden");
     scheduleSupabaseSave();
   }
 }
@@ -1415,7 +1419,7 @@ document.getElementById("vehicleSelect")?.addEventListener("change", (e) => {
 });
 
 function computeVehicleMetrics(v) {
-  if (v && v.soldSnapshot) return v.soldSnapshot;
+  if (v && v.soldSnapshot && !v.isDemo) return v.soldSnapshot;
   const sortedFuel = [...(v.fuelLogs || [])].sort((a, b) => (Number(a.odometer) || 0) - (Number(b.odometer) || 0));
   const enrichedFuel = [];
   let totalFuelCost = 0;
@@ -1429,7 +1433,7 @@ function computeVehicleMetrics(v) {
     const days = prev ? Math.max(0, Math.round((new Date(row.date) - new Date(prev.date)) / 86400000)) : null;
     const dist = prev ? Math.max(0, (Number(row.odometer) || 0) - (Number(prev.odometer) || 0)) : 0;
     const liters = row.liters || (row.pricePerLiter > 0 ? row.cost / row.pricePerLiter : 0);
-    const conso100 = (dist > 0 && liters > 0) ? (liters / dist) * 100 : null;
+    const conso100 = i === 0 ? 0 : ((dist > 0 && liters > 0) ? (liters / dist) * 100 : null);
     const cost100 = (dist > 0 && row.cost > 0) ? (row.cost / dist) * 100 : null;
 
     if (row.cost > 0) {
@@ -1437,7 +1441,7 @@ function computeVehicleMetrics(v) {
       totalLiters += liters;
       totalFuelDist += dist;
     }
-    if (conso100 !== null && i >= 2) {
+    if (conso100 !== null && i >= 1) {
       validConsoList.push({ ...row, days, dist, liters, conso100, cost100 });
     }
     enrichedFuel.push({ ...row, days, dist, liters, conso100, cost100 });
@@ -1483,7 +1487,7 @@ function computeVehicleMetrics(v) {
   const calcDenominatorKm = totalKmDriven > 0 ? totalKmDriven : null;
 
   const purchaseDt = new Date(v.purchaseDate);
-  const today = new Date();
+  const today = v?.isDemo && v.saleDate ? new Date(v.saleDate + "T12:00:00") : new Date();
   const daysOwned = Math.max(1, Math.floor((today - purchaseDt) / 86400000));
   const yearsOwned = Math.floor(daysOwned / 365);
   const remDays = daysOwned % 365;
@@ -2144,7 +2148,7 @@ function renderFuelDetailsTab() {
   }
   const trendCost100 = trendConso3M * trendPrice3M;
 
-  const countryName = String(currentUser?.country || "France").toLowerCase();
+  const countryName = String(v.country || "France").toLowerCase();
   const isMauritius = countryName.includes("maur") || countryName.includes("ile maurice") || countryName.includes("île maurice");
   const currentMonth = new Date().getMonth() + 1;
   const seasons = isMauritius ? [
@@ -2202,7 +2206,7 @@ function renderFuelDetailsTab() {
 
   const period = document.getElementById("fuelDetailPeriod").value;
   const typeFilter = document.getElementById("fuelDetailTypeFilter").value;
-  let series = m.enrichedFuel.filter(x => (x.conso100 !== null || x.pricePerLiter > 0) && x.date !== "2024-02-24");
+  let series = m.enrichedFuel.filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
   if (typeFilter !== "ALL") {
     series = series.filter(x => x.fuelType === typeFilter);
   }
@@ -2522,17 +2526,19 @@ function renderQuickAccess() {
 
   if (oilCard) {
     const remaining = Math.max(0, m.targetOilChangeOdo - m.currentOdometer);
+    if (v.saleDate) { oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">Non Applicable</span></div>`; } else {
     const sourceNote = m.hasOilChangeExpense
       ? `Dernière vidange (dépenses) à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong> (${new Date(m.lastOilChangeDateStr + "T12:00:00").toLocaleDateString("fr-FR")})`
       : `Aucune dépense de vidange trouvée — base sur le 1er plein à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong>`;
     const yearLimitDate = new Date(m.lastOilChangeDateStr + "T12:00:00");
     yearLimitDate.setFullYear(yearLimitDate.getFullYear() + 1);
     const yearLimitStr = !isNaN(yearLimitDate.getTime()) ? yearLimitDate.toLocaleDateString("fr-FR") : "—";
-    oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">${m.nextOilChangeDate instanceof Date && !isNaN(m.nextOilChangeDate) ? m.nextOilChangeDate.toLocaleDateString("fr-FR") : "Date indisponible"}</span></div>
-    <p class="text-sm text-amber-900 mt-2">${sourceNote} • Seuil <strong>${fmtNum(m.targetOilChangeOdo, 0)} km</strong> (+15 000 km, reste <strong>${fmtNum(remaining, 0)} km</strong> à ~${fmtNum(m.kmPerWeek, 0)} km/sem) ou 1 an (${yearLimitStr})</p>`;
+    oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">${v.saleDate ? "Non Applicable" : (m.nextOilChangeDate instanceof Date && !isNaN(m.nextOilChangeDate) ? m.nextOilChangeDate.toLocaleDateString("fr-FR") : "Date indisponible")}</span></div>
+    <p class="text-sm text-amber-900 mt-2">${sourceNote} • Seuil <strong>${fmtNum(m.targetOilChangeOdo, 0)} km</strong> (+15 000 km, reste <strong>${fmtNum(remaining, 0)} km</strong> à ~${fmtNum(m.kmPerWeek, 0)} km/sem) ou 1 an (${yearLimitStr})</p>`; }
   }
 
   if (inspectionCard) {
+    if (v.saleDate) { inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">Non Applicable</span></div>`; } else {
     const rawInsp = v.nextInspectionDate || "";
     const inspDt = rawInsp ? new Date(rawInsp + "T12:00:00") : null;
     const isValidInsp = inspDt && !isNaN(inspDt.getTime());
@@ -2550,7 +2556,7 @@ function renderQuickAccess() {
     } else {
       inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">Non renseignée</span></div>
       <p class="text-sm text-sky-900 mt-2">Ajoutez la date du prochain contrôle technique dans la fiche du véhicule (onglet <strong>Véhicules</strong>).</p>`;
-    }
+    } }
   }
   renderQuickMarketValuation(v, m);
 }
@@ -2840,6 +2846,7 @@ function openVehicleModal(vehicleId = "") {
     document.getElementById("vYear").value = v.year;
     document.getElementById("vPower").value = v.power;
     document.getElementById("vFuelType").value = v.fuelType;
+    document.getElementById("vCountry").value = v.country || "France";
     document.getElementById("vPurchasePrice").value = v.purchasePrice;
     document.getElementById("vPurchaseDate").value = v.purchaseDate;
     document.getElementById("vInitialOdo").value = v.initialOdometer;
@@ -2857,6 +2864,7 @@ function openVehicleModal(vehicleId = "") {
     document.getElementById("vYear").value = new Date().getFullYear();
     document.getElementById("vPower").value = "5 CV";
     document.getElementById("vFuelType").value = "Essence";
+    document.getElementById("vCountry").value = "France";
     document.getElementById("vPurchasePrice").value = "";
     document.getElementById("vPurchaseDate").value = new Date().toISOString().slice(0, 10);
     document.getElementById("vInitialOdo").value = "0";
@@ -2890,6 +2898,7 @@ document.getElementById("vehicleForm")?.addEventListener("submit", (e) => {
     year: parseInt(document.getElementById("vYear").value, 10),
     power: document.getElementById("vPower").value.trim(),
     fuelType: document.getElementById("vFuelType").value.trim(),
+    country: document.getElementById("vCountry").value.trim() || "France",
     purchasePrice: parseFloat(document.getElementById("vPurchasePrice").value),
     purchaseDate: document.getElementById("vPurchaseDate").value,
     initialOdometer: parseInt(document.getElementById("vInitialOdo").value, 10),
@@ -3361,7 +3370,6 @@ function openProfileModal() {
   document.getElementById("pDisplayName").value = currentUser.displayName || fullName;
   document.getElementById("pEmail").value = currentUser.email || currentUser.username || "";
   document.getElementById("pPhone").value = currentUser.phone || "";
-  document.getElementById("pCountry").value = currentUser.country || "France";
   document.getElementById("pLicenseNumber").value = currentUser.licenseNumber || "";
   document.getElementById("pLanguage").value = getActiveLanguage();
 
@@ -3396,7 +3404,6 @@ document.getElementById("profileForm")?.addEventListener("submit", (e) => {
   currentUser.lastName = lastName;
   currentUser.displayName = computedDisplay;
   currentUser.phone = document.getElementById("pPhone").value.trim();
-  currentUser.country = document.getElementById("pCountry").value.trim() || "France";
   currentUser.licenseNumber = document.getElementById("pLicenseNumber").value.trim().toUpperCase();
   currentUser.language = chosenLang;
   db.defaultLanguage = chosenLang;
