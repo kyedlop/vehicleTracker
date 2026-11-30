@@ -2804,7 +2804,7 @@ function renderVehiclesTab() {
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-4">
           <div class="rounded-lg border border-blue-200 bg-blue-50 p-2">Prix d'achat : <strong>${fmtEur(v.purchasePrice, 2, v)}</strong></div>
-          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">${v.saleDate ? "Valeur estimée à la vente" : "Valeur actuelle"} : <strong class="text-emerald-600">${fmtEur(v.saleDate ? (saleAmount ?? m.currentValue) : m.currentValue, 2, v)}</strong></div>
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">${v.saleDate ? "Valeur estimée à la vente" : "Valeur actuelle"} : <strong class="text-emerald-600">${fmtEur(m.currentValue, 2, v)}</strong></div>
           <div class="rounded-lg border border-amber-200 bg-amber-50 p-2">${v.saleDate ? `<label class="flex items-center gap-2"><input type="checkbox" checked disabled> <strong>Vendu le ${new Date(v.saleDate+"T12:00:00").toLocaleDateString("fr-FR")}${saleAmount !== null ? ` à ${fmtEur(saleAmount,2,v)}` : ""}</strong></label>` : `<label class="flex items-center gap-2"><input type="checkbox" disabled> <strong>Vendu</strong></label>`}</div>
           <div class="rounded-lg border border-sky-200 bg-sky-50 p-2">Compteur : <strong>${fmtNum(m.currentOdometer, 0)} km</strong></div>
           <div class="rounded-lg border border-violet-200 bg-violet-50 p-2">Conso moy. : <strong>${fmtNum(m.avgConso100, 2)} ${consoUnit}</strong></div>
