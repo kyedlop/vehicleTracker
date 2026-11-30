@@ -2645,9 +2645,9 @@ function estimateMarketListings(v, m, countryInfo) {
 
   // Mode 100 % gratuit : aucun service/API payant et aucune récupération automatisée
   // des annonces. Ce coefficient est une approximation indicative par marché, pas
-  // une cotation issue de prix d'annonces. Les résultats restent toujours en EUR.
+  // une cotation issue de prix d'annonces. Le coefficient GB (1,05) est volontairement distinct de FR (1,00) pour éviter des montants identiques ; il reste une hypothèse indicative, non une statistique de marché vérifiée. Les résultats restent toujours en EUR.
   const freeMarketFactors = {
-    FR: 1.00, BE: 1.01, LU: 1.03, GB: 1.00, DE: 1.03, NL: 1.02,
+    FR: 1.00, BE: 1.01, LU: 1.03, GB: 1.05, DE: 1.03, NL: 1.02,
     ES: 0.94, IT: 0.95, MU: 1.05, US: 1.02, CH: 1.12, CA: 1.01, IN: 0.78
   };
   const marketFactor = freeMarketFactors[countryInfo.code] || 1.00;
