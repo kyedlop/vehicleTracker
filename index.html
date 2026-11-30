@@ -2036,8 +2036,8 @@ async function runFuelImageOCR(file, statusId) {
   if (!file) return "";
   if (!window.Tesseract?.recognize) { if (status) status.textContent = "OCR indisponible : vérifie ta connexion Internet."; return ""; }
   try {
-    if (status) status.textContent = "Analyse de la photo en cours…";
-    const result = await Tesseract.recognize(file, "eng+fra", { logger: m => { if (status && m.status === "recognizing text") status.textContent = `Lecture OCR : ${Math.round((m.progress || 0)*100)} %`; } });
+    if (status) status.innerHTML = `<div class="mt-1 text-xs">Analyse de la photo en cours…</div><div class="mt-1 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden"><div id="${statusId}Progress" class="h-full rounded-full bg-sky-500" style="width:0%"></div></div>`;
+    const result = await Tesseract.recognize(file, "eng+fra", { logger: m => { if (status && m.status === "recognizing text") { const pct=Math.round((m.progress||0)*100); const bar=document.getElementById(`${statusId}Progress`); if(bar) bar.style.width=`${pct}%`; const label=status.querySelector("div"); if(label) label.textContent=`Lecture OCR : ${pct} %`; } } });
     if (status) status.textContent = "Lecture terminée. Vérifie les valeurs proposées.";
     return result?.data?.text || "";
   } catch (err) { console.error("OCR", err); if (status) status.textContent = "Lecture impossible. Essaie une photo plus nette."; return ""; }
@@ -2086,13 +2086,9 @@ async function readFuelReceiptOCR(input) {
     }
   }
 
-  // If both pre-tax amount and VAT are printed, calculate the payable total from their sum.
-  // Otherwise prefer a clearly labelled TTC / amount-due / TOTAL value.
-  const total = Number.isFinite(amountHT) && Number.isFinite(amountTVA)
-    ? amountHT + amountTVA
-    : candidates.totalTtc.length ? Math.max(...candidates.totalTtc)
-    : candidates.totalNet.length ? Math.max(...candidates.totalNet)
-    : candidates.totalGeneric.length ? Math.max(...candidates.totalGeneric) : undefined;
+  // Keep the highest amount detected among the receipt's total-labelled values.
+  const totalCandidates = [...candidates.totalTtc, ...candidates.totalNet, ...candidates.totalGeneric];
+  const total = totalCandidates.length ? Math.max(...totalCandidates) : undefined;
   const choosePrice = arr => arr.length ? arr.sort((a,b)=>Math.abs(a-1.8)-Math.abs(b-1.8))[0] : undefined;
   const price = choosePrice(candidates.priceTtc) ?? choosePrice(candidates.priceGeneric);
 
@@ -2441,9 +2437,8 @@ function renderFuelDetailsTable() {
       : `<button type="button" onclick="openFuelModal(${origIdx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs cursor-pointer">✏️</button>
          <button type="button" onclick="deleteFuel(${origIdx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs cursor-pointer">🗑️</button>`;
     const distance = Number(r.dist) || 0;
-    const distanceStyle = distance > 300 && distance < 500 ? "background-color:#fef3c7;" :
-      distance > 500 && distance < 600 ? "background-color:#fce7f3;" :
-      distance > 600 && distance < 1750 ? "background-color:#dcfce7;" : "";
+    const distanceStyle = distance > 0 && distance <= 300 ? "background-color:#dcfce7;" :
+      distance > 500 && distance < 1750 ? "background-color:#e9d5ff;" : "";
     return `
       <tr class="hover:bg-slate-50 whitespace-nowrap" style="${distanceStyle}">
         <td class="py-2.5 px-3 font-semibold">${fmtDate(r.date)}</td>
