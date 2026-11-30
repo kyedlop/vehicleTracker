@@ -104,7 +104,6 @@
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Tableau de bord</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="fuel-details" onclick="switchTab('fuel-details')">📈 Pleins & Conso</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="expenses-details" onclick="switchTab('expenses-details')">📉 Dépenses</button>
-        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="expense-categories" onclick="switchTab('expense-categories')">🏷️ Catégories</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="benefits" onclick="switchTab('benefits')">💶 Bénéfices</button>
         <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="vehicles" onclick="switchTab('vehicles')">🚘 Véhicules</button>
       </div>
@@ -290,6 +289,7 @@
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 id="expHistoryTitle" class="text-base font-bold text-slate-900">🧾 Historique des Dépenses</h3>
+            <button type="button" onclick="switchTab('expense-categories')" title="Gestion des catégories" aria-label="Gestion des catégories" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">🏷️ Catégories</button>
             <div class="flex flex-wrap gap-2 w-full sm:w-auto">
               <input type="text" id="expenseSearch" placeholder="Rechercher (Assurance, Toyota, Péage...)" oninput="renderExpenseTable()"
                 class="flex-1 sm:w-60 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-blue-600" />
@@ -2437,8 +2437,9 @@ function renderFuelDetailsTable() {
       : `<button type="button" onclick="openFuelModal(${origIdx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs cursor-pointer">✏️</button>
          <button type="button" onclick="deleteFuel(${origIdx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs cursor-pointer">🗑️</button>`;
     const distance = Number(r.dist) || 0;
-    const distanceStyle = distance > 0 && distance <= 300 ? "background-color:#dcfce7;" :
-      distance > 500 && distance < 1750 ? "background-color:#e9d5ff;" : "";
+    const distanceStyle = distance > 0 && distance <= 400 ? "background-color:#dcfce7;" :
+      distance > 400 && distance <= 550 ? "background-color:#e9d5ff;" :
+      distance > 550 && distance < 1750 ? "background-color:#bbf7d0;" : "";
     return `
       <tr class="hover:bg-slate-50 whitespace-nowrap" style="${distanceStyle}">
         <td class="py-2.5 px-3 font-semibold">${fmtDate(r.date)}</td>
@@ -2513,7 +2514,7 @@ function refreshExpenseCategorySelect(selected = "") {
 function renderExpenseCategoryManager() {
   const host = document.getElementById("expenseCategoryManagerList"); if (!host) return;
   const readOnly = isReadOnlyMode();
-  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">Enregistrer</button></div>`).join("");
+  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" title="Sauvegarder" aria-label="Sauvegarder" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">💾</button></div>`).join("");
 }
 function addExpenseCategory() {
   if (isReadOnlyMode()) return;
