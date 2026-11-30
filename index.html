@@ -362,7 +362,7 @@
 
   <!-- ==================== MODALE AJOUT/ÉDITION PLEIN ==================== -->
   <div id="fuelModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[100]">
-    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between mb-4">
         <h3 id="fuelModalTitle" class="text-lg font-bold text-slate-900">⛽ Ajouter un plein</h3>
         <button type="button" onclick="closeModal('fuelModal')" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer">✕</button>
@@ -492,9 +492,19 @@
             <select id="vCurrency" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
           </div>
         </div>
-        <div>
-          <label id="vRegLabel" class="block text-xs font-semibold text-slate-600 mb-1">N° d'immatriculation</label>
-          <input type="text" id="vRegistration" placeholder="ex : AB-123-CD" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm uppercase" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-1">
+            <label id="vRegLabel" class="block text-xs font-semibold text-slate-600 mb-1">N° d'immatriculation</label>
+            <input type="text" id="vRegistration" placeholder="ex : AB-123-CD" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm uppercase" />
+          </div>
+          <div class="sm:col-span-1">
+            <label id="vYearLabel" class="block text-xs font-semibold text-slate-600 mb-1">Année</label>
+            <input type="number" id="vYear" required min="1980" max="2035" placeholder="ex: 2018" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="sm:col-span-1">
+            <label id="vPowerLabel" class="block text-xs font-semibold text-slate-600 mb-1">Puissance</label>
+            <input type="text" id="vPower" required placeholder="ex: 5 CV" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -506,25 +516,17 @@
             <input type="text" id="vModel" required placeholder="ex: Auris 2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
         </div>
-        <div>
-          <label id="vVersionLabel" class="block text-xs font-semibold text-slate-600 mb-1">Version</label>
-          <input type="text" id="vVersion" required placeholder="ex: Technoline" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label id="vYearLabel" class="block text-xs font-semibold text-slate-600 mb-1">Année</label>
-            <input type="number" id="vYear" required min="1980" max="2035" placeholder="ex: 2018" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+            <label id="vVersionLabel" class="block text-xs font-semibold text-slate-600 mb-1">Version</label>
+            <input type="text" id="vVersion" required placeholder="ex: Technoline" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
           <div>
-            <label id="vPowerLabel" class="block text-xs font-semibold text-slate-600 mb-1">Puissance</label>
-            <input type="text" id="vPower" required placeholder="ex: 5 CV" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pays</label>
+            <select id="vCountry" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="France">France</option><option value="Maurice">Maurice</option><option value="Belgique">Belgique</option><option value="Suisse">Suisse</option><option value="Luxembourg">Luxembourg</option><option value="Royaume-Uni">Royaume-Uni</option><option value="Allemagne">Allemagne</option><option value="Espagne">Espagne</option><option value="Italie">Italie</option><option value="Pays-Bas">Pays-Bas</option><option value="Canada">Canada</option><option value="États-Unis">États-Unis</option><option value="Autre">Autre</option></select>
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Pays</label>
-          <select id="vCountry" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="France">France</option><option value="Maurice">Maurice</option><option value="Belgique">Belgique</option><option value="Suisse">Suisse</option><option value="Luxembourg">Luxembourg</option><option value="Royaume-Uni">Royaume-Uni</option><option value="Allemagne">Allemagne</option><option value="Espagne">Espagne</option><option value="Italie">Italie</option><option value="Pays-Bas">Pays-Bas</option><option value="Canada">Canada</option><option value="États-Unis">États-Unis</option><option value="Autre">Autre</option></select>
-        </div>
-        <div>
+        <div class="sm:w-2/3">
           <label id="vFuelTypeLabel" class="block text-xs font-semibold text-slate-600 mb-1">Carburant / Énergie</label>
           <input type="text" id="vFuelType" required placeholder="ex: Hybride Essence ou Électrique" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
         </div>
@@ -548,10 +550,7 @@
             <input type="date" id="vNextInspectionDate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Date de vente (facultative)</label>
-          <input type="date" id="vSaleDate" readonly class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-slate-100 cursor-not-allowed" />
-        </div>
+        <input type="hidden" id="vSaleDate" value="" />
         <div class="flex justify-end gap-2 pt-2">
           <button id="vCancelBtn" type="button" onclick="closeModal('vehicleModal')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Annuler</button>
           <button id="vSaveBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">Enregistrer</button>
@@ -1843,7 +1842,7 @@ function refreshAllViews() {
 function renderCharts(v, m) {
   const sym = getCurrencySymbol(v);
   const consoUnit = getConsumptionUnit(v);
-  const validLogs = m.enrichedFuel.filter(x => x.conso100 !== null && x.date !== "2024-02-24");
+  const validLogs = m.enrichedFuel.slice(2).filter(x => x.conso100 !== null && x.date !== "2024-02-24");
   const ctxConso = document.getElementById("consoChart").getContext("2d");
   if (charts.conso) charts.conso.destroy();
   charts.conso = new Chart(ctxConso, {
@@ -2182,7 +2181,7 @@ function renderFuelDetailsTab() {
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Coût Moyen / ${unit}</div>
-      <div class="text-2xl font-bold text-slate-900">${fmtNum(avgPriceLiter, 2)} ${sym}/${unit}</div>
+      <div class="text-2xl font-bold text-amber-600">${fmtNum(avgPriceLiter, 2)} ${sym}/${unit}</div>
       <div class="text-xs text-slate-500 mt-1.5">Min : ${fmtNum(m.minPriceLiter, 2)} ${sym} • Max : ${fmtNum(m.maxPriceLiter, 2)} ${sym}</div>
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">
         3 derniers mois : <strong class="text-amber-600">${fmtEur(trendPrice3M, 2, v)}/${unit}</strong>
@@ -2190,14 +2189,14 @@ function renderFuelDetailsTab() {
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Coût Moyen aux 100 km</div>
-      <div class="text-2xl font-bold text-slate-900">${fmtEur(avgCost100, 2, v)} / 100km</div>
+      <div class="text-2xl font-bold text-emerald-600">${fmtEur(avgCost100, 2, v)} / 100km</div>
       <div class="text-xs text-slate-500 mt-1.5">Soit ${fmtEur(m.fuelCostPerKm, 2, v)} / km réel</div>
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">3 derniers mois : <strong class="text-amber-600">${fmtEur(trendCost100, 2, v)} / 100 km</strong></div>
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Volume & Budget Total</div>
       <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span class="text-2xl font-bold text-slate-900">${fmtEur(m.totalFuelCost, 2, v)}</span>
+        <span class="text-2xl font-bold text-violet-600">${fmtEur(m.totalFuelCost, 2, v)}</span>
         <span class="text-slate-300 font-bold">•</span>
         <span class="text-2xl font-bold text-blue-600">${fmtNum(m.totalLiters, 2)} ${unit}</span>
       </div>
@@ -2208,7 +2207,7 @@ function renderFuelDetailsTab() {
 
   const period = document.getElementById("fuelDetailPeriod").value;
   const typeFilter = document.getElementById("fuelDetailTypeFilter").value;
-  let series = m.enrichedFuel.filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
+  let series = m.enrichedFuel.slice(2).filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
   if (typeFilter !== "ALL") {
     series = series.filter(x => x.fuelType === typeFilter);
   }
