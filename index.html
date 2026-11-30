@@ -565,7 +565,7 @@
       <div class="flex items-center justify-between mb-5">
         <div class="flex items-center gap-2">
           <span class="text-lg">🪪</span>
-          <h3 id="profileModalTitle" class="text-lg font-bold text-slate-900">Mon Profil & Compte Google</h3>
+          <h3 id="profileModalTitle" class="text-lg font-bold text-slate-900">Profil</h3>
         </div>
         <button type="button" onclick="closeModal('profileModal')" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer">✕</button>
       </div>
@@ -598,9 +598,15 @@
           </div>
         </div>
 
-        <div>
-          <label id="pDisplayNameLabel" class="block text-xs font-semibold text-slate-600 mb-1">Nom d'affichage (dans l'application)</label>
-          <input type="text" id="pDisplayName" placeholder="ex: Kris Yedlop" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="pDisplayNameLabel" class="block text-xs font-semibold text-slate-600 mb-1">Nom d'affichage (dans l'application)</label>
+            <input type="text" id="pDisplayName" placeholder="ex: Kris Yedlop" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label id="pPhoneLabel" class="block text-xs font-semibold text-slate-600 mb-1">Téléphone</label>
+            <input type="tel" id="pPhone" placeholder="ex: +33 6 12 34 56 78" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+          </div>
         </div>
 
         <div>
@@ -610,25 +616,13 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label id="pPhoneLabel" class="block text-xs font-semibold text-slate-600 mb-1">Téléphone</label>
-            <input type="tel" id="pPhone" placeholder="ex: +33 6 12 34 56 78" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+            <label id="pLicenseLabel" class="block text-xs font-semibold text-slate-600 mb-1">N° de permis</label>
+            <input type="text" id="pLicenseNumber" placeholder="ex: 12AB34567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-blue-600" />
           </div>
-
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Pays</label>
-
-        </div>
-
-        <div>
-          <label id="pLicenseLabel" class="block text-xs font-semibold text-slate-600 mb-1">N° de permis de conduire</label>
-          <input type="text" id="pLicenseNumber" placeholder="ex: 12AB34567" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-blue-600" />
-        </div>
-
-        <div>
-          <label id="pLangLabel" class="block text-xs font-semibold text-slate-600 mb-1">Langue de l'application</label>
-          <select id="pLanguage" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-blue-600"></select>
+          <div>
+            <label id="pLangLabel" class="block text-xs font-semibold text-slate-600 mb-1">Langue</label>
+            <select id="pLanguage" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-blue-600"></select>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
@@ -721,7 +715,7 @@ const I18N = {
     cancel: "Annuler",
     deleteBtn: "Supprimer",
     saveBtn: "Enregistrer",
-    profileTitle: "Mon Profil & Compte Google",
+    profileTitle: "Profil",
     connectedGoogle: "Connecté avec Google",
     resetGoogle: "↻ Réinitialiser Google",
     profileSaved: "Profil et langue enregistrés.",
@@ -776,7 +770,7 @@ const I18N = {
     cancel: "Cancel",
     deleteBtn: "Delete",
     saveBtn: "Save",
-    profileTitle: "My Profile & Google Account",
+    profileTitle: "Profile",
     connectedGoogle: "Signed in with Google",
     resetGoogle: "↻ Reset from Google",
     profileSaved: "Profile and language saved.",
@@ -2570,6 +2564,8 @@ function detectUserCountryInfo(v) {
 
   const countryMap = {
     FR: { code: "FR", name: "France", currency: "EUR", marketplaces: ["LeBonCoin", "La Centrale", "AutoScout24 France"] },
+    BE: { code: "BE", name: "Belgique", currency: "EUR", marketplaces: ["2ememain", "Gocar.be", "AutoScout24 BE"] },
+    LU: { code: "LU", name: "Luxembourg", currency: "EUR", marketplaces: ["Luxauto", "AutoScout24 LU", "Autopolis"] },
     GB: { code: "GB", name: "Royaume-Uni", currency: "GBP", marketplaces: ["AutoTrader UK", "Motors.co.uk", "CarGurus UK"] },
     DE: { code: "DE", name: "Allemagne", currency: "EUR", marketplaces: ["Mobile.de", "AutoScout24 DE", "Heycar DE"] },
     NL: { code: "NL", name: "Pays-Bas", currency: "EUR", marketplaces: ["AutoTrack.nl", "Marktplaats", "Gaspedaal.nl"] },
@@ -2616,6 +2612,25 @@ function detectUserCountryInfo(v) {
   }
 
   return countryMap[detectedCode] || countryMap.FR;
+}
+
+function getMarketCountryInfoByCode(code) {
+  const countryMap = {
+    FR: { code: "FR", name: "France", currency: "EUR", marketplaces: ["LeBonCoin", "La Centrale", "AutoScout24 France"] },
+    BE: { code: "BE", name: "Belgique", currency: "EUR", marketplaces: ["2ememain", "Gocar.be", "AutoScout24 BE"] },
+    LU: { code: "LU", name: "Luxembourg", currency: "EUR", marketplaces: ["Luxauto", "AutoScout24 LU", "Autopolis"] },
+    GB: { code: "GB", name: "Royaume-Uni", currency: "GBP", marketplaces: ["AutoTrader UK", "Motors.co.uk", "CarGurus UK"] },
+    DE: { code: "DE", name: "Allemagne", currency: "EUR", marketplaces: ["Mobile.de", "AutoScout24 DE", "Heycar DE"] },
+    NL: { code: "NL", name: "Pays-Bas", currency: "EUR", marketplaces: ["AutoTrack.nl", "Marktplaats", "Gaspedaal.nl"] },
+    ES: { code: "ES", name: "Espagne", currency: "EUR", marketplaces: ["Coches.net", "AutoScout24 ES", "Wallapop"] },
+    IT: { code: "IT", name: "Italie", currency: "EUR", marketplaces: ["AutoScout24 IT", "Subito.it", "Automobile.it"] },
+    MU: { code: "MU", name: "Maurice", currency: "MUR", marketplaces: ["MyCar.mu", "Mauritius Car Market", "Lexpressproperty"] },
+    US: { code: "US", name: "États-Unis", currency: "USD", marketplaces: ["Autotrader US", "Cars.com", "CarGurus US"] },
+    CH: { code: "CH", name: "Suisse", currency: "CHF", marketplaces: ["AutoScout24 CH", "CarForYou", "Comparis"] },
+    CA: { code: "CA", name: "Canada", currency: "CAD", marketplaces: ["AutoTrader.ca", "Clutch", "CarGurus CA"] },
+    IN: { code: "IN", name: "Inde", currency: "INR", marketplaces: ["CarDekho", "Spinny", "Cars24"] }
+  };
+  return countryMap[code] || countryMap.FR;
 }
 
 function estimateMarketListings(v, m, countryInfo) {
@@ -2682,12 +2697,33 @@ function estimateMarketListings(v, m, countryInfo) {
   };
 }
 
+let marketSearchCountryCode = null;
+
+function getMarketSearchDefaultCountryCode(v) {
+  // Détection par fuseau horaire du navigateur, puis langue régionale, puis pays du véhicule.
+  const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").toLowerCase();
+  const zoneMap = { "europe/paris":"FR", "europe/london":"GB", "europe/berlin":"DE", "europe/amsterdam":"NL", "europe/madrid":"ES", "europe/rome":"IT", "europe/zurich":"CH", "america/toronto":"CA", "america/vancouver":"CA", "america/new_york":"US", "america/los_angeles":"US", "indian/mauritius":"MU", "asia/kolkata":"IN" };
+  if (zoneMap[tz]) return zoneMap[tz];
+  const region = ((navigator.language || "fr-FR").split("-")[1] || "").toUpperCase();
+  const supported = ["FR","GB","DE","NL","ES","IT","CH","CA","US","MU","IN","BE","LU"];
+  if (supported.includes(region)) return region;
+  return detectUserCountryInfo(v).code || "FR";
+}
+
+function setMarketSearchCountry(code) {
+  marketSearchCountryCode = code;
+  const v = getActiveVehicle();
+  if (v) renderQuickMarketValuation(v, computeVehicleMetrics(v));
+}
+
 function renderQuickMarketValuation(v, m) {
   const card = document.getElementById("quickMarketValuationCard");
   if (!card) return;
   if (!v || !m) { card.innerHTML = ""; return; }
 
-  const countryInfo = detectUserCountryInfo(v);
+  const defaultCountryCode = getMarketSearchDefaultCountryCode(v);
+  const countryCode = marketSearchCountryCode || defaultCountryCode;
+  const countryInfo = getMarketCountryInfoByCode(countryCode) || detectUserCountryInfo(v);
   const est = estimateMarketListings(v, m, countryInfo);
   const kmMin = Math.max(0, Math.round(est.odo - 10000));
   const kmMax = Math.round(est.odo + 10000);
@@ -2698,20 +2734,21 @@ function renderQuickMarketValuation(v, m) {
   const query = `${v.brand || ""} ${v.model || ""} occasion`.trim();
   const marketplaceDomains = {
     "LeBonCoin": "leboncoin.fr", "La Centrale": "lacentrale.fr", "AutoScout24 France": "autoscout24.fr",
+    "2ememain": "2ememain.be", "Gocar.be": "gocar.be", "AutoScout24 BE": "autoscout24.be",
+    "Luxauto": "luxauto.lu", "AutoScout24 LU": "autoscout24.lu", "Autopolis": "autopolis.lu",
     "AutoTrader UK": "autotrader.co.uk", "Motors.co.uk": "motors.co.uk", "CarGurus UK": "cargurus.co.uk",
     "Mobile.de": "mobile.de", "AutoScout24 DE": "autoscout24.de", "Heycar DE": "heycar.de",
     "AutoTrack.nl": "autotrack.nl", "Marktplaats": "marktplaats.nl", "Gaspedaal.nl": "gaspedaal.nl",
     "Coches.net": "coches.net", "AutoScout24 ES": "autoscout24.es", "Wallapop": "es.wallapop.com",
     "AutoScout24 IT": "autoscout24.it", "Subito.it": "subito.it", "Automobile.it": "automobile.it",
-    "MyCar.mu": "mycar.mu", "Autotrader US": "autotrader.com", "Cars.com": "cars.com", "CarGurus US": "cargurus.com",
+    "MyCar.mu": "mycar.mu", "Mauritius Car Market": "mycar.mu", "Lexpressproperty": "lexpressproperty.com", "Autotrader US": "autotrader.com", "Cars.com": "cars.com", "CarGurus US": "cargurus.com",
     "AutoScout24 CH": "autoscout24.ch", "CarForYou": "carforyou.ch", "Comparis": "comparis.ch",
     "AutoTrader.ca": "autotrader.ca", "Clutch": "clutch.ca", "CarGurus CA": "cargurus.ca",
     "CarDekho": "cardekho.com", "Spinny": "spinny.com", "Cars24": "cars24.com"
   };
   const linkFor = name => {
     const domain = marketplaceDomains[name];
-    const searchTerms = domain ? `${query} site:${domain}` : `${name} ${query}`;
-    return `https://www.google.com/search?q=${encodeURIComponent(searchTerms)}`;
+    return domain ? `https://www.${domain}` : `https://www.google.com/search?q=${encodeURIComponent(`${name} ${query}`)}`;
   };
   const placeLabel = countryInfo.name === "Maurice" ? "dans le pays du véhicule" : "dans le pays du véhicule";
 
@@ -2719,7 +2756,12 @@ function renderQuickMarketValuation(v, m) {
     <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
       <div>
         <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="text-base font-bold text-indigo-950">🏷️ Cote Marché & Opportunité de Vente (${countryInfo.name})</h3>
+          <h3 class="text-base font-bold text-indigo-950">🏷️ Cote Marché & Opportunité de Vente</h3>
+          <label class="text-xs text-slate-600 flex items-center gap-2">Pays de recherche
+            <select class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" onchange="setMarketSearchCountry(this.value)">
+              ${[["FR","France"],["GB","Royaume-Uni"],["DE","Allemagne"],["NL","Pays-Bas"],["ES","Espagne"],["IT","Italie"],["MU","Maurice"],["CH","Suisse"],["BE","Belgique"],["LU","Luxembourg"],["CA","Canada"],["US","États-Unis"],["IN","Inde"]].map(([code,name]) => `<option value="${code}" ${countryInfo.code===code?"selected":""}>${name}</option>`).join("")}
+            </select>
+          </label>
           <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${est.vehicleYear} • ${fmtNum(est.odo, 0)} km</span>
         </div>
         <p class="text-xs text-slate-500 mt-1">Modèle : <strong>${est.titleBase}</strong> (${est.fuelLabel}) • Recherche d'annonces ${placeLabel}</p>
@@ -2732,30 +2774,22 @@ function renderQuickMarketValuation(v, m) {
         <div class="text-[11px] font-bold uppercase text-amber-800">Fourchette Basse</div>
         <div class="text-lg font-bold text-amber-950 mt-0.5">${fmtEur(est.lowPrice, 0, v)}</div>
         <div class="text-[11px] text-amber-800 mt-0.5">Estimation indicative</div>
+        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${linkFor(est.comps[0].source)}" target="_blank" rel="noopener noreferrer">Voir le site : ${est.comps[0].source} ↗</a>
       </div>
       <div class="p-3.5 rounded-xl bg-emerald-100 border border-emerald-300 shadow-sm">
         <div class="text-[11px] font-bold uppercase text-emerald-700">Prix Moyen Estimé</div>
         <div class="text-xl font-extrabold text-emerald-700 mt-0.5">${fmtEur(est.midPrice, 0, v)}</div>
-        <div class="text-[11px] text-emerald-800 mt-0.5">Estimation indicative, non issue d'annonces vérifiées</div>
+        <div class="text-[11px] text-emerald-800 mt-0.5">Estimation indicative</div>
+        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${linkFor(est.comps[1].source)}" target="_blank" rel="noopener noreferrer">Voir le site : ${est.comps[1].source} ↗</a>
       </div>
       <div class="p-3.5 rounded-xl bg-sky-100 border border-sky-300 shadow-sm">
         <div class="text-[11px] font-bold uppercase text-sky-800">Fourchette Haute</div>
         <div class="text-lg font-bold text-blue-800 mt-0.5">${fmtEur(est.highPrice, 0, v)}</div>
         <div class="text-[11px] text-blue-700 mt-0.5">Estimation indicative</div>
+        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${linkFor(est.comps[2].source)}" target="_blank" rel="noopener noreferrer">Voir le site : ${est.comps[2].source} ↗</a>
       </div>
     </div>
 
-    <div class="overflow-x-auto mb-3">
-      <table class="w-full text-left border-collapse text-xs">
-        <thead><tr class="bg-indigo-100 text-indigo-900 uppercase text-[10px] border-b border-indigo-200">
-          <th class="py-2 px-3">Profil d'annonce</th><th class="py-2 px-3">Année recherchée</th><th class="py-2 px-3">Kilométrage recherché</th><th class="py-2 px-3">Place de marché</th><th class="py-2 px-3 text-right">Estimation indicative</th>
-        </tr></thead>
-        <tbody class="divide-y divide-slate-100">
-          ${est.comps.map(c => `<tr class="hover:bg-slate-50"><td class="py-2 px-3 font-medium text-slate-800">${c.label}</td><td class="py-2 px-3">${yearMin}–${yearMax}</td><td class="py-2 px-3">${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km</td><td class="py-2 px-3"><a class="font-semibold text-blue-700 underline hover:text-blue-900" href="${linkFor(c.source)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();">${c.source} ↗</a></td><td class="py-2 px-3 text-right font-bold text-slate-900">${fmtEur(c.price, 0, v)}</td></tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
-    <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-3">Les sites d'annonces ne fournissent pas tous un accès public aux prix de leurs annonces. AutoTrack ne récupère donc pas encore automatiquement les prix réels : les montants ci-dessus restent des estimations calculées. Utilise les liens pour consulter les annonces comparables disponibles.</p>
     <div class="p-3.5 rounded-xl border-2 shadow-sm ${est.timingBadgeClass}">
       <div class="font-bold text-xs sm:text-sm">💡 Verdict vente : ${est.timingVerdict}</div>
       <p class="text-xs mt-1 opacity-90">${est.timingExplanation}</p>
