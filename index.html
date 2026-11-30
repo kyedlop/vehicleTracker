@@ -3022,6 +3022,8 @@ function renderVehiclesTab() {
           <h4 class="text-base font-bold text-slate-900">${isDemoVeh ? "👁️" : "🚘"} ${v.name} (${v.brand} ${v.model}) • <span class="text-blue-700">${vCurr}</span></h4>
           <button type="button" id="vehicleFoldBtn${visibleVehicles.indexOf(v)}" onclick="toggleVehicleDetails(${visibleVehicles.indexOf(v)})" aria-expanded="true" title="Plier les informations" class="shrink-0 w-8 h-8 rounded-lg bg-white/90 border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-lg cursor-pointer">−</button>
         </div>
+        ${v.imageDataUrl ? `<div class="mb-3"><img src="${v.imageDataUrl}" alt="Photo de ${v.name}" class="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-white"></div>` : ""}
+        ${!isDemoVeh && currentUser ? `<div class="flex gap-2 flex-wrap mb-3"><label for="vehicleImageInput_${v.id}" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">🖼️ ${v.imageDataUrl ? "Changer l’image" : "Ajouter une image"}</label><input id="vehicleImageInput_${v.id}" type="file" accept="image/*" class="hidden" onchange="setVehicleImage(event, '${v.id}')">${v.imageDataUrl ? `<button type="button" onclick="removeVehicleImage('${v.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✕ Retirer l’image</button>` : ""}</div>` : ""}
         <div id="vehicleDetails${visibleVehicles.indexOf(v)}">
         <p class="text-xs text-slate-500 mb-3">
           Version : <strong>${v.version || "Technoline"}</strong> • ${v.registration ? `Immatriculation : <strong>${v.registration}</strong> • ` : ""}Année : <strong>${v.year}</strong> • Puissance : <strong>${v.power}</strong> • Carburant : <strong>${v.fuelType}</strong> • Devise : <strong>${vCurr}</strong>${v.saleDate ? "" : ` • Prochain CT : <strong>${inspStr}</strong>`}
@@ -3043,6 +3045,56 @@ function renderVehiclesTab() {
       </div>
     `;
   }).join("");
+}
+
+async function setVehicleImage(event, vehicleId) {
+  const input = event?.target;
+  const file = input?.files?.[0];
+  if (!file) return;
+  const vehicle = db.vehicles.find(v => String(v.id) === String(vehicleId));
+  if (!vehicle || vehicle.isDemo || !currentUser) return;
+  if (!file.type.startsWith("image/")) {
+    alert("Veuillez sélectionner une image.");
+    input.value = "";
+    return;
+  }
+  try {
+    const sourceUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Lecture de l’image impossible."));
+      reader.readAsDataURL(file);
+    });
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Image illisible."));
+      img.src = sourceUrl;
+    });
+    const maxSide = 1200;
+    const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    vehicle.imageDataUrl = canvas.toDataURL("image/jpeg", 0.78);
+    saveDB(true);
+    renderVehiclesTab();
+  } catch (error) {
+    console.error("AutoTrack vehicle image", error);
+    alert("Impossible d’ajouter cette image. Essaie avec une autre photo.");
+  } finally {
+    if (input) input.value = "";
+  }
+}
+
+function removeVehicleImage(vehicleId) {
+  const vehicle = db.vehicles.find(v => String(v.id) === String(vehicleId));
+  if (!vehicle || vehicle.isDemo || !currentUser) return;
+  vehicle.imageDataUrl = "";
+  saveDB(true);
+  renderVehiclesTab();
 }
 
 function toggleVehicleDetails(index) {
