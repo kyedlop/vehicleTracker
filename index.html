@@ -2143,6 +2143,36 @@ function renderFuelDetailsTab() {
   }
   const trendCost100 = trendConso3M * trendPrice3M;
 
+  // Distances parcourues entre deux pleins (chaque plein est comparé au précédent).
+  const betweenFillups = m.enrichedFuel.slice(1).filter(x => x.dist > 0 && x.liters > 0).map(x => ({
+    dist: Number(x.dist) || 0,
+    conso100: Number(x.conso100) || 0,
+    cost100: Number(x.cost100) || 0
+  }));
+  const minBetweenFillups = betweenFillups.length ? betweenFillups.reduce((a, b) => b.dist < a.dist ? b : a) : null;
+  const maxBetweenFillups = betweenFillups.length ? betweenFillups.reduce((a, b) => b.dist > a.dist ? b : a) : null;
+  const avgBetweenFillups = betweenFillups.length ? {
+    dist: betweenFillups.reduce((sum, x) => sum + x.dist, 0) / betweenFillups.length,
+    conso100: betweenFillups.reduce((sum, x) => sum + x.conso100, 0) / betweenFillups.length,
+    cost100: betweenFillups.reduce((sum, x) => sum + x.cost100, 0) / betweenFillups.length
+  } : null;
+  const renderBetweenFillupLine = (label, item) => `<div class="flex items-start justify-between gap-2 text-xs text-slate-600"><span>${label}</span><span class="text-right tabular-nums"><strong class="text-slate-800">${item ? fmtNum(item.dist, 0) + ' km' : '—'}</strong> <span class="text-slate-500">(${item ? fmtNum(item.conso100, 2) + ' ' + consoUnit + ' • ' + fmtEur(item.cost100, 2, v) + ' / 100 km' : '—'})</span></span></div>`;
+
+  // Totaux annuels de carburant, présentés avec les mêmes couleurs pastel que les années d'assurance.
+  const fuelByYear = {};
+  m.enrichedFuel.forEach(row => {
+    const year = String(row.date || '').slice(0, 4);
+    if (!year) return;
+    if (!fuelByYear[year]) fuelByYear[year] = { cost: 0, liters: 0 };
+    fuelByYear[year].cost += Number(row.cost || 0);
+    fuelByYear[year].liters += Number(row.liters || 0);
+  });
+  const fuelYearPastels = {"2024":"#dcfce7", "2025":"#dbeafe", "2026":"#fef3c7", "2027":"#fce7f3", "2028":"#ede9fe", "2029":"#cffafe"};
+  const fuelYearColor = year => fuelYearPastels[year] || ["#e0f2fe", "#dcfce7", "#fef3c7", "#fce7f3", "#ede9fe", "#cffafe"][Number(year) % 6];
+  const fuelByYearHtml = Object.keys(fuelByYear).sort().length
+    ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full">${Object.keys(fuelByYear).sort().map(year => `<span class="flex flex-col items-center justify-center min-w-0 rounded-lg px-2 py-1.5 text-xs text-slate-700" style="background:${fuelYearColor(year)}"><strong>${year}</strong><span class="font-semibold">${fmtEur(fuelByYear[year].cost, 2, v)}</span><span>${fmtNum(fuelByYear[year].liters, 2)} ${unit}</span></span>`).join('')}</div>`
+    : 'Aucune';
+
   const countryName = String(v.country || "France").toLowerCase();
   const isMauritius = countryName.includes("maur") || countryName.includes("ile maurice") || countryName.includes("île maurice");
   const currentMonth = new Date().getMonth() + 1;
@@ -2186,6 +2216,12 @@ function renderFuelDetailsTab() {
       <div class="text-2xl font-bold text-emerald-600">${fmtEur(avgCost100, 2, v)} / 100km</div>
       <div class="text-xs text-slate-500 mt-1.5">Soit ${fmtEur(m.fuelCostPerKm, 2, v)} / km réel</div>
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">3 derniers mois : <strong class="text-amber-600">${fmtEur(trendCost100, 2, v)} / 100 km</strong></div>
+      <div class="mt-2 pt-2 border-t border-slate-100 space-y-1.5">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Km parcourus entre 2 pleins</div>
+        ${renderBetweenFillupLine('Minimum', minBetweenFillups)}
+        ${renderBetweenFillupLine('Moyenne', avgBetweenFillups)}
+        ${renderBetweenFillupLine('Maximum', maxBetweenFillups)}
+      </div>
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Volume & Budget Total</div>
@@ -2196,6 +2232,10 @@ function renderFuelDetailsTab() {
       </div>
       <div class="text-xs text-slate-500 mt-1.5">${m.enrichedFuel.filter(x => x.cost > 0).length} pleins enregistrés</div>
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">${fmtEur(m.totalFuelCost / Math.max(1, m.daysOwned), 2, v)} / jour en moyenne</div>
+      <div class="mt-2 pt-2 border-t border-slate-100">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Budget & volume par année</div>
+        ${fuelByYearHtml}
+      </div>
     </div>
   `;
 
