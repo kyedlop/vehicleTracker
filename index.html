@@ -522,7 +522,7 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Pays</label>
-          <input type="text" id="vCountry" required placeholder="ex: France, Maurice" value="France" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          <select id="vCountry" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="France">France</option><option value="Maurice">Maurice</option><option value="Belgique">Belgique</option><option value="Suisse">Suisse</option><option value="Luxembourg">Luxembourg</option><option value="Royaume-Uni">Royaume-Uni</option><option value="Allemagne">Allemagne</option><option value="Espagne">Espagne</option><option value="Italie">Italie</option><option value="Pays-Bas">Pays-Bas</option><option value="Canada">Canada</option><option value="États-Unis">États-Unis</option><option value="Autre">Autre</option></select>
         </div>
         <div>
           <label id="vFuelTypeLabel" class="block text-xs font-semibold text-slate-600 mb-1">Carburant / Énergie</label>
@@ -550,7 +550,7 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Date de vente (facultative)</label>
-          <input type="date" id="vSaleDate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input type="date" id="vSaleDate" readonly class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-slate-100 cursor-not-allowed" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button id="vCancelBtn" type="button" onclick="closeModal('vehicleModal')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold cursor-pointer">Annuler</button>
@@ -658,6 +658,7 @@
           <label id="bAmountLabel" class="block text-xs font-semibold mb-1">Montant</label>
           <input id="bAmount" type="number" step="0.01" min="0" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
         </div>
+        <label class="flex items-center gap-2 text-sm font-semibold"><input id="bSaleCheck" type="checkbox" class="rounded"> Vente du véhicule</label>
         <div class="flex justify-end gap-2">
           <button id="bCancelBtn" type="button" onclick="closeModal('benefitModal')" class="px-4 py-2 rounded-xl bg-slate-100 cursor-pointer">Annuler</button>
           <button id="bSaveBtn" type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">Enregistrer</button>
@@ -2272,7 +2273,7 @@ function renderFuelDetailsTable() {
   if (!v) return;
   const m = computeVehicleMetrics(v);
   const sym = getCurrencySymbol(v);
-  const readOnly = isReadOnlyMode();
+  const readOnly = isReadOnlyMode() || !!v.saleDate;
   const q = (document.getElementById("fuelDetailSearch").value || "").toLowerCase();
   const sortMode = document.getElementById("fuelDetailSort").value;
 
@@ -2322,7 +2323,7 @@ function renderExpenseTable() {
   const v = getActiveVehicle();
   if (!v) return;
   const m = computeVehicleMetrics(v);
-  const readOnly = isReadOnlyMode();
+  const readOnly = isReadOnlyMode() || !!v.saleDate;
   const q = (document.getElementById("expenseSearch").value || "").toLowerCase();
 
   const rows = [...m.enrichedExp].reverse().filter(r => {
@@ -2524,7 +2525,8 @@ function renderQuickAccess() {
     <div class="rounded-lg border border-cyan-200 bg-cyan-50 p-2">⛽ Consommation : <strong>${fmtNum(m.avgConso100,2)} ${consoUnit} • ${fmtEur(m.fuelCostPerKm,2,v)} / km</strong></div>
     <div class="sm:col-span-2 rounded-lg border border-rose-200 bg-rose-50 p-2">💶 Coût d'utilisation : <strong>${fmtEur(m.totalCostPerDay,2,v)} / jour • ${fmtEur(m.totalCostPerKm,2,v)} / km</strong></div></div>`;
 
-  if (oilCard) {
+  if (v.saleDate) { if (oilCard) oilCard.innerHTML = ""; if (inspectionCard) inspectionCard.innerHTML = ""; const market = document.getElementById("quickMarketValuationCard"); if (market) market.innerHTML = ""; }
+  if (oilCard && !v.saleDate) {
     const remaining = Math.max(0, m.targetOilChangeOdo - m.currentOdometer);
     if (v.saleDate) { oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">Non Applicable</span></div>`; } else {
     const sourceNote = m.hasOilChangeExpense
@@ -2537,7 +2539,7 @@ function renderQuickAccess() {
     <p class="text-sm text-amber-900 mt-2">${sourceNote} • Seuil <strong>${fmtNum(m.targetOilChangeOdo, 0)} km</strong> (+15 000 km, reste <strong>${fmtNum(remaining, 0)} km</strong> à ~${fmtNum(m.kmPerWeek, 0)} km/sem) ou 1 an (${yearLimitStr})</p>`; }
   }
 
-  if (inspectionCard) {
+  if (inspectionCard && !v.saleDate) {
     if (v.saleDate) { inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">Non Applicable</span></div>`; } else {
     const rawInsp = v.nextInspectionDate || "";
     const inspDt = rawInsp ? new Date(rawInsp + "T12:00:00") : null;
@@ -2558,7 +2560,7 @@ function renderQuickAccess() {
       <p class="text-sm text-sky-900 mt-2">Ajoutez la date du prochain contrôle technique dans la fiche du véhicule (onglet <strong>Véhicules</strong>).</p>`;
     } }
   }
-  renderQuickMarketValuation(v, m);
+  if (!v.saleDate) renderQuickMarketValuation(v, m); else { const market = document.getElementById("quickMarketValuationCard"); if (market) market.innerHTML = ""; }
 }
 
 function detectUserCountryInfo(v) {
@@ -2783,7 +2785,9 @@ function renderVehiclesTab() {
     const vCurr = getVehicleCurrencyCode(v);
     const isCurrent = v.id === activeVehicleId;
     const isDemoVeh = v.isDemo === true;
-    const inspStr = v.nextInspectionDate ? new Date(v.nextInspectionDate + "T12:00:00").toLocaleDateString("fr-FR") : "Non renseignée";
+    const inspStr = v.saleDate ? "" : (v.nextInspectionDate ? new Date(v.nextInspectionDate + "T12:00:00").toLocaleDateString("fr-FR") : "Non renseignée");
+    const saleExpense = (v.expenses || []).filter(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === "vente").sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
+    const saleAmount = saleExpense ? Number(saleExpense.cost || 0) : null;
     const manageButtons = (currentUser && !isDemoVeh)
       ? `<button type="button" onclick="openVehicleModal('${v.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer">✏️ Modifier</button>
          <button type="button" onclick="deleteVehicle('${v.id}')" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold cursor-pointer">${t("deleteBtn")}</button>`
@@ -2795,12 +2799,12 @@ function renderVehiclesTab() {
           <h4 class="text-base font-bold text-slate-900">${isDemoVeh ? "👁️" : "🚘"} ${v.name} (${v.brand} ${v.model}) • <span class="text-blue-700">${vCurr}</span></h4>
         </div>
         <p class="text-xs text-slate-500 mb-3">
-          Version : <strong>${v.version || "Technoline"}</strong> • ${v.registration ? `Immatriculation : <strong>${v.registration}</strong> • ` : ""}Année : <strong>${v.year}</strong> • Puissance : <strong>${v.power}</strong> • Carburant : <strong>${v.fuelType}</strong> • Devise : <strong>${vCurr}</strong> • Prochain CT : <strong>${inspStr}</strong>
+          Version : <strong>${v.version || "Technoline"}</strong> • ${v.registration ? `Immatriculation : <strong>${v.registration}</strong> • ` : ""}Année : <strong>${v.year}</strong> • Puissance : <strong>${v.power}</strong> • Carburant : <strong>${v.fuelType}</strong> • Devise : <strong>${vCurr}</strong>${v.saleDate ? "" : ` • Prochain CT : <strong>${inspStr}</strong>`}
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-4">
           <div class="rounded-lg border border-blue-200 bg-blue-50 p-2">Prix d'achat : <strong>${fmtEur(v.purchasePrice, 2, v)}</strong></div>
-          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">Valeur actuelle : <strong class="text-emerald-600">${fmtEur(m.currentValue, 2, v)}</strong></div>
-          <div class="rounded-lg border border-amber-200 bg-amber-50 p-2">${v.saleDate ? `<label class="flex items-center gap-2"><input type="checkbox" checked disabled> <strong>Vendu le ${new Date(v.saleDate+"T12:00:00").toLocaleDateString("fr-FR")}</strong></label>` : `<label class="flex items-center gap-2"><input type="checkbox" disabled> <strong>Vendu</strong></label>`}</div>
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-2">${v.saleDate ? "Valeur à la vente" : "Valeur actuelle"} : <strong class="text-emerald-600">${fmtEur(v.saleDate ? (saleAmount ?? m.currentValue) : m.currentValue, 2, v)}</strong></div>
+          <div class="rounded-lg border border-amber-200 bg-amber-50 p-2">${v.saleDate ? `<label class="flex items-center gap-2"><input type="checkbox" checked disabled> <strong>Vendu le ${new Date(v.saleDate+"T12:00:00").toLocaleDateString("fr-FR")}${saleAmount !== null ? ` à ${fmtEur(saleAmount,2,v)}` : ""}</strong></label>` : `<label class="flex items-center gap-2"><input type="checkbox" disabled> <strong>Vendu</strong></label>`}</div>
           <div class="rounded-lg border border-sky-200 bg-sky-50 p-2">Compteur : <strong>${fmtNum(m.currentOdometer, 0)} km</strong></div>
           <div class="rounded-lg border border-violet-200 bg-violet-50 p-2">Conso moy. : <strong>${fmtNum(m.avgConso100, 2)} ${consoUnit}</strong></div>
           <div class="col-span-2 rounded-lg border border-cyan-200 bg-cyan-50 p-2">Coût énergie / km : <strong class="text-slate-900">${fmtEur(m.fuelCostPerKm, 2, v)} / km</strong></div>
@@ -2903,7 +2907,7 @@ document.getElementById("vehicleForm")?.addEventListener("submit", (e) => {
     purchaseDate: document.getElementById("vPurchaseDate").value,
     initialOdometer: parseInt(document.getElementById("vInitialOdo").value, 10),
     nextInspectionDate: document.getElementById("vNextInspectionDate").value || "",
-    saleDate: document.getElementById("vSaleDate").value || ""
+    saleDate: editId ? (db.vehicles.find(x => x.id === editId)?.saleDate || "") : ""
   };
 
   if (editId) {
@@ -2984,7 +2988,7 @@ function exportBackupJSON() {
 function renderBenefitsTab() {
   const v = getActiveVehicle(); if (!v) return; if (!Array.isArray(v.benefits)) v.benefits = [];
   const sym = getCurrencySymbol(v);
-  const readOnly = isReadOnlyMode();
+  const readOnly = isReadOnlyMode() || !!v.saleDate;
   const list = [...v.benefits].sort((a, b) => a.date.localeCompare(b.date));
   const yearTotals = {};
   list.forEach(x => { const y = (x.date || '').slice(0, 4); if (y) yearTotals[y] = (yearTotals[y] || 0) + Number(x.amount || 0); });
@@ -3113,8 +3117,8 @@ function renderBenefitsTab() {
   });
 }
 
-function openBenefitModal() { if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v || v.saleDate) return; document.getElementById('bDate').value = new Date().toISOString().slice(0, 10); document.getElementById('bAmount').value = ''; document.getElementById('benefitModal').classList.remove('hidden'); }
-document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v) return; if (!Array.isArray(v.benefits)) v.benefits = []; v.benefits.push({ date: document.getElementById('bDate').value, amount: parseFloat(document.getElementById('bAmount').value) }); saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t("benefitSaved"), 'success'); });
+function openBenefitModal() { if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v || v.saleDate) return; document.getElementById('bDate').value = new Date().toISOString().slice(0, 10); document.getElementById('bAmount').value = ''; document.getElementById('bSaleCheck').checked = false; document.getElementById('benefitModal').classList.remove('hidden'); }
+document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v) return; if (!Array.isArray(v.benefits)) v.benefits = []; const bDate=document.getElementById('bDate').value, bAmount=parseFloat(document.getElementById('bAmount').value); v.benefits.push({ date:bDate, amount:bAmount }); if(document.getElementById('bSaleCheck').checked){ if(!Array.isArray(v.expenses))v.expenses=[]; v.expenses.push({date:bDate,info:'Vente du véhicule',category:'Vente',cost:bAmount,odometer:0}); v.saleDate=bDate; v.soldSnapshot=computeVehicleMetrics(v); } saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t("benefitSaved"), 'success'); });
 async function deleteBenefit(idx) { if (isReadOnlyMode()) return; if (!await showConfirmDialog(t("confirmDelBenefit"))) return; const v = getActiveVehicle(); v.benefits.splice(idx, 1); saveDB(true); refreshAllViews(); showToast(t("benefitDeleted"), 'info'); }
 
 function switchTab(tabName) {
