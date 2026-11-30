@@ -2050,18 +2050,30 @@ function parseOcrNumber(raw) {
 }
 async function readFuelReceiptOCR(input) {
   const file = input?.files?.[0]; if (!file) return;
-  const text = await runFuelImageOCR(file, "fuelReceiptOcrStatus"); input.value = ""; if (!text) return;
-  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const ocrText = await runFuelImageOCR(file, "fuelReceiptOcrStatus"); input.value = ""; if (!ocrText) return;
+  const lines = ocrText.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const candidates = { totalTtc: [], totalNet: [], totalGeneric: [], priceTtc: [], priceGeneric: [] };
-  const extract = line => (line.match(/\d[\d\s.,]*[.,]\d{1,3}/g) || []).map(parseOcrNumber).filter(n => Number.isFinite(n) && n > 0);
+  const parseAmounts = line => {
+    // Ignore percentages (e.g. TVA 20 %) so the rate is never mistaken for an amount.
+    const cleaned = line.replace(/\d+(?:[.,]\d+)?\s*%/g, " ");
+    return (cleaned.match(/\d[\d\s.,]*[.,]\d{1,3}/g) || [])
+      .map(parseOcrNumber).filter(n => Number.isFinite(n) && n > 0);
+  };
+  let amountHT = null, amountTVA = null;
   for (const line of lines) {
     const low = line.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const vals = extract(line);
-    if (!vals.length || /\bht\b|hors taxes|excl\.?\s*tax/.test(low)) continue;
-    const isTtc = /\bttc\b|toutes taxes comprises|tax included/.test(low);
+    const vals = parseAmounts(line);
+    if (!vals.length) continue;
+    const isHT = /\bht\b|hors taxes|excl\.?\s*tax/.test(low);
+    const isTVA = /\btva\b|\bvat\b|taxe(?:s)?\b/.test(low);
+    const isTtc = /\bttc\b|toutes taxes comprises|tax included|incl\.?\s*tax/.test(low);
     const isTotal = /total|montant|a payer|net a payer|amount due|grand total/.test(low);
-    const isUnitPrice = /prix|price|\/l|litre|liter|eur\s*\/\s*l/.test(low);
-    if (isTotal) {
+    const isUnitPrice = /prix|price|\/\s*l\b|litre|liter|eur\s*\/\s*l/.test(low);
+
+    if (isHT && !isTtc) amountHT = Math.max(...vals.filter(n => n >= 1));
+    if (isTVA && !isHT) amountTVA = Math.max(...vals.filter(n => n >= 0.01 && n < 10000));
+
+    if (isTotal && !isHT && !isTVA) {
       const valid = vals.filter(n => n >= 2);
       if (isTtc) candidates.totalTtc.push(...valid);
       else if (/net a payer|amount due|a payer/.test(low)) candidates.totalNet.push(...valid);
@@ -2070,16 +2082,43 @@ async function readFuelReceiptOCR(input) {
     if (isUnitPrice) {
       const valid = vals.filter(n => n > 0.2 && n < 20);
       if (isTtc) candidates.priceTtc.push(...valid);
-      else candidates.priceGeneric.push(...valid);
+      else if (!isHT) candidates.priceGeneric.push(...valid);
     }
   }
+
+  // If both pre-tax amount and VAT are printed, calculate the payable total from their sum.
+  // Otherwise prefer a clearly labelled TTC / amount-due / TOTAL value.
+  const total = Number.isFinite(amountHT) && Number.isFinite(amountTVA)
+    ? amountHT + amountTVA
+    : candidates.totalTtc.length ? Math.max(...candidates.totalTtc)
+    : candidates.totalNet.length ? Math.max(...candidates.totalNet)
+    : candidates.totalGeneric.length ? Math.max(...candidates.totalGeneric) : undefined;
   const choosePrice = arr => arr.length ? arr.sort((a,b)=>Math.abs(a-1.8)-Math.abs(b-1.8))[0] : undefined;
-  const total = candidates.totalTtc.length ? Math.max(...candidates.totalTtc) : candidates.totalNet.length ? Math.max(...candidates.totalNet) : candidates.totalGeneric.length ? Math.max(...candidates.totalGeneric) : undefined;
   const price = choosePrice(candidates.priceTtc) ?? choosePrice(candidates.priceGeneric);
+
+  // Date formats commonly printed on receipts: DD/MM/YYYY, DD.MM.YYYY or YYYY-MM-DD.
+  const dateMatch = ocrText.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/) ||
+                    ocrText.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (dateMatch) {
+    let y, mo, d;
+    if (dateMatch[1].length === 4) { y = Number(dateMatch[1]); mo = Number(dateMatch[2]); d = Number(dateMatch[3]); }
+    else { d = Number(dateMatch[1]); mo = Number(dateMatch[2]); y = Number(dateMatch[3]); if (y < 100) y += y < 70 ? 2000 : 1900; }
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) {
+      document.getElementById("fDate").value = `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    }
+  }
+  const timeMatch = ocrText.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)(?:[:.]\d{2})?\b/);
+  if (timeMatch) document.getElementById("fTime").value = `${String(Number(timeMatch[1])).padStart(2,"0")}:${timeMatch[2]}`;
+
   if (Number.isFinite(price)) document.getElementById("fPricePerLiter").value = price.toFixed(3);
   if (Number.isFinite(total)) document.getElementById("fCost").value = total.toFixed(2);
   updateFuelLiveCalc();
-  document.getElementById("fuelReceiptOcrStatus").textContent = Number.isFinite(price) || Number.isFinite(total) ? "Valeurs TTC proposées : vérifie-les sur le reçu avant d'enregistrer." : "Prix TTC et total TTC non détectés. Saisie manuelle nécessaire.";
+  const detectedDate = !!dateMatch, detectedTime = !!timeMatch;
+  const details = [Number.isFinite(price) ? "prix au litre" : null, Number.isFinite(total) ? (Number.isFinite(amountHT) && Number.isFinite(amountTVA) ? "total HT + TVA" : "total TTC") : null, detectedDate ? "date" : null, detectedTime ? "heure" : null].filter(Boolean);
+  document.getElementById("fuelReceiptOcrStatus").textContent = details.length
+    ? `Détection : ${details.join(", ")}. Vérifie les valeurs avant d'enregistrer.`
+    : "Aucune valeur exploitable détectée. Saisie manuelle nécessaire.";
 }
 async function readFuelOdometerOCR(input) {
   const file = input?.files?.[0]; if (!file) return;
@@ -2401,8 +2440,12 @@ function renderFuelDetailsTable() {
       ? `<span class="text-xs text-slate-400">—</span>`
       : `<button type="button" onclick="openFuelModal(${origIdx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs cursor-pointer">✏️</button>
          <button type="button" onclick="deleteFuel(${origIdx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs cursor-pointer">🗑️</button>`;
+    const distance = Number(r.dist) || 0;
+    const distanceStyle = distance > 300 && distance < 500 ? "background-color:#fef3c7;" :
+      distance > 500 && distance < 600 ? "background-color:#fce7f3;" :
+      distance > 600 && distance < 1750 ? "background-color:#dcfce7;" : "";
     return `
-      <tr class="hover:bg-slate-50 whitespace-nowrap">
+      <tr class="hover:bg-slate-50 whitespace-nowrap" style="${distanceStyle}">
         <td class="py-2.5 px-3 font-semibold">${fmtDate(r.date)}</td>
         <td class="py-2.5 px-3">${r.days !== null ? r.days + " j" : "—"}</td>
         <td class="py-2.5 px-3">${fmtNum(r.odometer, 0)} km</td>
@@ -2675,7 +2718,7 @@ function renderQuickAccess() {
     const remaining = Math.max(0, m.targetOilChangeOdo - m.currentOdometer);
     if (v.saleDate) { oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">Non Applicable</span></div>`; } else {
     const sourceNote = m.hasOilChangeExpense
-      ? `Dernière vidange (dépenses) à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong> (${fmtDate(m.lastOilChangeDateStr)})`
+      ? `Dernière vidange à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong> (${fmtDate(m.lastOilChangeDateStr)})`
       : `Aucune dépense de vidange trouvée — base sur le 1er plein à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong>`;
     const yearLimitDate = new Date(m.lastOilChangeDateStr + "T12:00:00");
     yearLimitDate.setFullYear(yearLimitDate.getFullYear() + 1);
@@ -2926,7 +2969,7 @@ function renderQuickMarketValuation(v, m) {
           <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${est.vehicleYear} • ${fmtNum(est.odo, 0)} km</span>
         </div>
         <p class="text-xs text-slate-500 mt-1">Modèle : <strong>${est.titleBase}</strong> (${est.fuelLabel})</p>
-        <p class="text-[11px] text-slate-500 mt-1">Critères de comparaison : année ${yearMin}–${yearMax}, kilométrage ${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km (± 10 000 km). Les liens ouvrent les sites d'annonces pour comparer les offres disponibles.</p>
+        <p class="text-[11px] text-slate-500 mt-1">Critères de comparaison : année ${yearMin}–${yearMax}, kilométrage ${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km (± 10 000 km).</p>
       </div>
     </div>
 
