@@ -2298,33 +2298,59 @@ function renderFuelDetailsTab() {
 
   const countryName = String(v.country || "France").toLowerCase();
   const isMauritius = countryName.includes("maur") || countryName.includes("ile maurice") || countryName.includes("île maurice");
-  const currentMonth = new Date().getMonth() + 1;
-  const seasons = isMauritius ? [
-    { name: "Été (Nov–Avr)", emoji: "☀️", months: [11,12,1,2,3,4] },
-    { name: "Hiver (Mai–Oct)", emoji: "❄️", months: [5,6,7,8,9,10] }
-  ] : [
-    { name: "Hiver (Déc)", emoji: "❄️", months: [12, 1, 2] },
-    { name: "Printemps (Mar)", emoji: "🌸", months: [3, 4, 5] },
-    { name: "Eté (Jun)", emoji: "☀️", months: [6, 7, 8] },
-    { name: "Automne (Sep)", emoji: "🍂", months: [9, 10, 11] }
-  ];
-  const getSeasonLogMonth = (dateStr) => {
-    const raw = String(dateStr || "").trim();
-    const isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (isoMatch) return Number(isoMatch[2]);
-    const frMatch = raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);
-    if (frMatch) return Number(frMatch[2]);
-    const parsed = new Date(raw);
-    return Number.isNaN(parsed.getTime()) ? null : parsed.getMonth() + 1;
+  const getSeasonBounds = (year) => {
+    const table = {
+      2020: { spring: "03-20", summer: "06-20", autumn: "09-22", winter: "12-21" },
+      2021: { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" },
+      2022: { spring: "03-20", summer: "06-21", autumn: "09-23", winter: "12-21" },
+      2023: { spring: "03-20", summer: "06-21", autumn: "09-23", winter: "12-22" },
+      2024: { spring: "03-20", summer: "06-20", autumn: "09-22", winter: "12-21" },
+      2025: { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" },
+      2026: { spring: "03-20", summer: "06-21", autumn: "09-23", winter: "12-21" },
+      2027: { spring: "03-20", summer: "06-21", autumn: "09-23", winter: "12-22" },
+      2028: { spring: "03-20", summer: "06-20", autumn: "09-22", winter: "12-21" },
+      2029: { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" },
+      2030: { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" }
+    };
+    const b = table[year] || { spring: "03-20", summer: "06-21", autumn: "09-22", winter: "12-21" };
+    return {
+      spring: `${year}-${b.spring}`,
+      summer: `${year}-${b.summer}`,
+      autumn: `${year}-${b.autumn}`,
+      winter: `${year}-${b.winter}`
+    };
   };
+  const getSeasonKeyForDateStr = (dateStr) => {
+    const clean = String(dateStr || "").slice(0, 10);
+    const yr = Number(clean.slice(0, 4)) || new Date().getFullYear();
+    if (isMauritius) {
+      return (clean >= `${yr}-05-01` && clean < `${yr}-11-01`) ? "winter" : "summer";
+    }
+    const b = getSeasonBounds(yr);
+    if (clean >= b.winter || clean < b.spring) return "winter";
+    if (clean >= b.spring && clean < b.summer) return "spring";
+    if (clean >= b.summer && clean < b.autumn) return "summer";
+    return "autumn";
+  };
+  const nowObj = new Date();
+  const todayStr = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, "0")}-${String(nowObj.getDate()).padStart(2, "0")}`;
+  const currentYear = nowObj.getFullYear();
+  const curBounds = getSeasonBounds(currentYear);
+  const currentSeasonKey = getSeasonKeyForDateStr(todayStr);
+  const seasons = isMauritius ? [
+    { key: "summer", name: `Été (${fmtDate(`${currentYear}-11-01`)})`, emoji: "☀️" },
+    { key: "winter", name: `Hiver (${fmtDate(`${currentYear}-05-01`)})`, emoji: "❄️" }
+  ] : [
+    { key: "winter", name: `Hiver (${fmtDate(curBounds.winter)})`, emoji: "❄️" },
+    { key: "spring", name: `Printemps (${fmtDate(curBounds.spring)})`, emoji: "🌸" },
+    { key: "summer", name: `Été (${fmtDate(curBounds.summer)})`, emoji: "☀️" },
+    { key: "autumn", name: `Automne (${fmtDate(curBounds.autumn)})`, emoji: "🍂" }
+  ];
   const seasonsLinesHtml = seasons.map(se => {
-    const logs = m.calculationFuel.filter(x => {
-      const mth = getSeasonLogMonth(x.date);
-      return x.conso100 !== null && x.conso100 > 0 && mth !== null && se.months.includes(mth);
-    });
+    const logs = m.calculationFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && getSeasonKeyForDateStr(x.date) === se.key);
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
     const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
-    const current = se.months.includes(currentMonth);
+    const current = se.key === currentSeasonKey;
     return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600"} flex items-center justify-between gap-1 whitespace-nowrap"><span class="inline-flex items-center gap-1"><span class="w-4 text-center">${se.emoji}</span><span>${se.name}</span></span><span class="text-slate-800 tabular-nums text-right">${valText}</span></div>`;
   }).join("");
 
