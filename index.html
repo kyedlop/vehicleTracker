@@ -2308,8 +2308,20 @@ function renderFuelDetailsTab() {
     { name: "Eté (Jun)", emoji: "☀️", months: [6, 7, 8] },
     { name: "Automne (Sep)", emoji: "🍂", months: [9, 10, 11] }
   ];
+  const getSeasonLogMonth = (dateStr) => {
+    const raw = String(dateStr || "").trim();
+    const isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (isoMatch) return Number(isoMatch[2]);
+    const frMatch = raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);
+    if (frMatch) return Number(frMatch[2]);
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.getMonth() + 1;
+  };
   const seasonsLinesHtml = seasons.map(se => {
-    const logs = m.calculationFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && se.months.includes(new Date(x.date + "T12:00:00").getMonth() + 1));
+    const logs = m.calculationFuel.filter(x => {
+      const mth = getSeasonLogMonth(x.date);
+      return x.conso100 !== null && x.conso100 > 0 && mth !== null && se.months.includes(mth);
+    });
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
     const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
     const current = se.months.includes(currentMonth);
