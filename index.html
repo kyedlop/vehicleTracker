@@ -345,13 +345,14 @@
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 id="benHistoryTitle" class="text-base font-bold text-slate-900">📋 Historique des bénéfices</h3>
-            <button id="benAddBtn" type="button" onclick="openBenefitModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer">+ Ajouter une ligne</button>
+            <div class="flex flex-wrap gap-2"><button type="button" onclick="switchTab('benefit-categories')" title="Gestion des catégories" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">🏷️ Catégorie</button><button id="benAddBtn" type="button" onclick="openBenefitModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer">+ Ajouter une ligne</button></div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
                   <th class="py-3 px-3">Date</th>
+                  <th class="py-3 px-3">Catégorie</th>
                   <th class="py-3 px-3">Montant</th>
                   <th class="py-3 px-3">Actions</th>
                 </tr>
@@ -359,6 +360,16 @@
               <tbody id="benefitTableBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAGE : CATÉGORIES DE BÉNÉFICES ==================== -->
+      <section id="tab-benefit-categories" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 max-w-3xl">
+          <div class="flex items-center justify-between gap-3 mb-2"><h3 class="text-base font-bold text-slate-900">🏷️ Catégories des bénéfices</h3><button type="button" onclick="switchTab('benefits')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold">← Retour</button></div>
+          <p class="text-xs text-slate-500 mb-4">Ajoute, renomme ou supprime les catégories utilisées pour classer les bénéfices.</p>
+          <div class="flex gap-2 mb-4"><input id="newBenefitCategory" type="text" maxlength="40" placeholder="Nouvelle catégorie" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"><button type="button" onclick="addBenefitCategory()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Ajouter</button></div>
+          <div id="benefitCategoryManagerList" class="space-y-2"></div>
         </div>
       </section>
 
@@ -655,6 +666,10 @@
         <div>
           <label id="bDateLabel" class="block text-xs font-semibold mb-1">Date</label>
           <input id="bDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1" for="bCategory">Catégorie</label>
+          <select id="bCategory" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></select>
         </div>
         <div>
           <label id="bAmountLabel" class="block text-xs font-semibold mb-1">Montant</label>
@@ -1067,7 +1082,8 @@ const DEFAULT_DB = {
   version: 2,
   defaultLanguage: "FR",
   defaultCurrency: "EUR",
-  expenseCategories: ["Entretien", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"],
+  expenseCategories: ["Entretien", "Vidange", "Réparation", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"],
+  benefitCategories: ["Divers"],
   lastUpdated: "2026-11-21T19:00:00Z",
   users: [],
   defaultVehicleByUser: {},
@@ -1215,7 +1231,8 @@ function loadDB() {
         if (!parsed.defaultVehicleByUser || typeof parsed.defaultVehicleByUser !== "object") {
           parsed.defaultVehicleByUser = {};
         }
-        if (!Array.isArray(parsed.expenseCategories) || !parsed.expenseCategories.length) parsed.expenseCategories = ["Entretien", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"];
+        if (!Array.isArray(parsed.expenseCategories) || !parsed.expenseCategories.length) parsed.expenseCategories = ["Entretien", "Vidange", "Réparation", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"];
+        if (!Array.isArray(parsed.benefitCategories) || !parsed.benefitCategories.length) parsed.benefitCategories = ["Divers"];
         parsed.vehicles.forEach(v => {
           if (v && !v.currency) {
             v.currency = parsed.defaultCurrency || "EUR";
@@ -1418,6 +1435,8 @@ document.getElementById("vehicleSelect")?.addEventListener("change", (e) => {
 function computeVehicleMetrics(v) {
   if (v && v.soldSnapshot && !v.isDemo) return v.soldSnapshot;
   const sortedFuel = [...(v.fuelLogs || [])].sort((a, b) => (Number(a.odometer) || 0) - (Number(b.odometer) || 0));
+  // Les deux premières lignes visibles par défaut dans l’historique (date récente → ancienne) restent affichées, mais sont exclues des calculs de consommation.
+  const excludedFuelRows = new Set([...(v.fuelLogs || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (Number(b.odometer) || 0) - (Number(a.odometer) || 0)).slice(0, 2));
   const enrichedFuel = [];
   let totalFuelCost = 0;
   let totalLiters = 0;
@@ -1430,7 +1449,7 @@ function computeVehicleMetrics(v) {
     const days = prev ? Math.max(0, Math.round((new Date(row.date) - new Date(prev.date)) / 86400000)) : null;
     const dist = prev ? Math.max(0, (Number(row.odometer) || 0) - (Number(prev.odometer) || 0)) : 0;
     const liters = row.liters || (row.pricePerLiter > 0 ? row.cost / row.pricePerLiter : 0);
-    const conso100 = i === 0 ? 0 : ((dist > 0 && liters > 0) ? (liters / dist) * 100 : null);
+    const conso100 = excludedFuelRows.has(row) ? null : ((dist > 0 && liters > 0) ? (liters / dist) * 100 : null);
     const cost100 = (dist > 0 && row.cost > 0) ? (row.cost / dist) * 100 : null;
 
     if (row.cost > 0) {
@@ -1438,7 +1457,7 @@ function computeVehicleMetrics(v) {
       totalLiters += liters;
       totalFuelDist += dist;
     }
-    if (conso100 !== null && i >= 1) {
+    if (conso100 !== null) {
       validConsoList.push({ ...row, days, dist, liters, conso100, cost100 });
     }
     enrichedFuel.push({ ...row, days, dist, liters, conso100, cost100 });
@@ -1511,7 +1530,7 @@ function computeVehicleMetrics(v) {
 
   const avgConso100 = validConsoList.length
     ? validConsoList.reduce((s, x) => s + x.conso100, 0) / validConsoList.length
-    : (totalFuelDist > 0 ? (totalLiters / totalFuelDist) * 100 : 0);
+    : 0;
   const minConso = validConsoList.length ? Math.min(...validConsoList.map(x => x.conso100)) : 0;
   const maxConso = validConsoList.length ? Math.max(...validConsoList.map(x => x.conso100)) : 0;
   const pricedLogs = sortedFuel.filter(x => x.pricePerLiter > 0);
@@ -1522,6 +1541,8 @@ function computeVehicleMetrics(v) {
   const expenseCategoriesByYear = {
     Assurance: {},
     Entretien: {},
+    Vidange: {},
+    Réparation: {},
     Divers: {},
     Accessoires: {},
     Pneus: {},
@@ -1532,7 +1553,9 @@ function computeVehicleMetrics(v) {
     const cat = item.category || categorizeExpense(item.info || "");
     const yr = (item.date || "").slice(0, 4);
     if (yr) {
-      if (cat === "Assurance" || infoLower.includes("assurance")) {
+      if (cat === "Vidange" || cat === "Réparation") {
+        expenseCategoriesByYear[cat][yr] = (expenseCategoriesByYear[cat][yr] || 0) + Number(item.cost || 0);
+      } else if (cat === "Assurance" || infoLower.includes("assurance")) {
         insuranceByYear[yr] = (insuranceByYear[yr] || 0) + Number(item.cost || 0);
         expenseCategoriesByYear.Assurance[yr] = (expenseCategoriesByYear.Assurance[yr] || 0) + Number(item.cost || 0);
       } else if (expenseCategoriesByYear[cat]) {
@@ -1687,7 +1710,7 @@ function applyCurrencyAndUnitLabelsToDOM(v) {
 
   const benHead = document.querySelector("#tab-benefits thead tr");
   if (benHead) {
-    benHead.innerHTML = `<th class="py-3 px-3">Date</th><th class="py-3 px-3">Montant (${sym})</th><th class="py-3 px-3">Actions</th>`;
+    benHead.innerHTML = `<th class="py-3 px-3">Date</th><th class="py-3 px-3">Catégorie</th><th class="py-3 px-3">Montant (${sym})</th><th class="py-3 px-3">Actions</th>`;
   }
 
   const fCostLbl = document.getElementById("fCostLabel");
@@ -1741,7 +1764,8 @@ function refreshAllViews() {
   };
 
   const totalAssurance = Object.values(m.expenseCategoriesByYear.Assurance || {}).reduce((a, b) => a + b, 0);
-  const totalEntretien = Object.values(m.expenseCategoriesByYear.Entretien || {}).reduce((a, b) => a + b, 0);
+  const totalVidange = Object.values(m.expenseCategoriesByYear.Vidange || {}).reduce((a, b) => a + b, 0);
+  const totalReparation = Object.values(m.expenseCategoriesByYear.Réparation || {}).reduce((a, b) => a + b, 0);
   const totalLavage = Object.values(m.expenseCategoriesByYear.Lavage || {}).reduce((a, b) => a + b, 0);
 
   document.getElementById("kpiGrid").innerHTML = `
@@ -1778,9 +1802,9 @@ function refreshAllViews() {
       ${renderCatYearLine("", "text-blue-600", m.expenseCategoriesByYear.Assurance)}
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Entretien</div>
-      <div class="text-2xl font-bold text-emerald-600">${fmtEur(totalEntretien, 2, v)}</div>
-      ${renderCatYearLine("", "text-emerald-600", m.expenseCategoriesByYear.Entretien)}
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Vidange</div>
+      <div class="text-2xl font-bold text-emerald-600">${fmtEur(totalVidange, 2, v)}</div>
+      ${renderCatYearLine("", "text-emerald-600", m.expenseCategoriesByYear.Vidange)}
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Lavage</div>
@@ -1788,9 +1812,9 @@ function refreshAllViews() {
       ${renderCatYearLine("", "text-cyan-600", m.expenseCategoriesByYear.Lavage)}
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Divers</div>
-      <div class="text-2xl font-bold text-violet-600">${fmtEur(Object.values(m.expenseCategoriesByYear.Divers || {}).reduce((a,b)=>a+b,0), 2, v)}</div>
-      ${renderCatYearLine("", "text-violet-600", m.expenseCategoriesByYear.Divers)}
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Réparation</div>
+      <div class="text-2xl font-bold text-violet-600">${fmtEur(totalReparation, 2, v)}</div>
+      ${renderCatYearLine("", "text-violet-600", m.expenseCategoriesByYear.Réparation)}
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Accessoires</div>
@@ -1833,7 +1857,7 @@ function refreshAllViews() {
 function renderCharts(v, m) {
   const sym = getCurrencySymbol(v);
   const consoUnit = getConsumptionUnit(v);
-  const validLogs = m.enrichedFuel.slice(2).filter(x => x.conso100 !== null && x.date !== "2024-02-24");
+  const validLogs = m.enrichedFuel.filter(x => x.conso100 !== null && x.date !== "2024-02-24");
   const ctxConso = document.getElementById("consoChart").getContext("2d");
   if (charts.conso) charts.conso.destroy();
   charts.conso = new Chart(ctxConso, {
@@ -2237,7 +2261,7 @@ function renderFuelDetailsTab() {
 
   // Distances entre deux pleins : exclure les deux premières lignes de l'historique
   // et ignorer les intervalles supérieurs à 1 750 km.
-  const betweenFillups = m.enrichedFuel.slice(2).filter(x => {
+  const betweenFillups = m.enrichedFuel.filter(x => {
     const distance = Number(x.dist) || 0;
     return distance > 0 && distance <= 1750 && Number(x.liters) > 0;
   }).map(x => ({
@@ -2337,7 +2361,7 @@ function renderFuelDetailsTab() {
 
   const period = document.getElementById("fuelDetailPeriod").value;
   const typeFilter = document.getElementById("fuelDetailTypeFilter").value;
-  let series = m.enrichedFuel.slice(2).filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
+  let series = m.enrichedFuel.filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
   if (typeFilter !== "ALL") {
     series = series.filter(x => x.fuelType === typeFilter);
   }
@@ -2500,9 +2524,10 @@ function safeVehicleImageDataUrl(value) {
   return src.length <= 4_000_000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(src) ? src : "";
 }
 function safeInlineJsString(value) { return escapeHtml(JSON.stringify(String(value ?? ""))); }
-const DEFAULT_EXPENSE_CATEGORIES = ["Entretien", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"];
+const DEFAULT_EXPENSE_CATEGORIES = ["Entretien", "Vidange", "Réparation", "Assurance", "Péage", "Parking", "Lavage", "Pneus", "Crédit", "Divers", "Accessoires", "Abonnement"];
 function getExpenseCategories() {
   if (!Array.isArray(db.expenseCategories) || !db.expenseCategories.length) db.expenseCategories = [...DEFAULT_EXPENSE_CATEGORIES];
+  ["Vidange", "Réparation"].forEach(name => { if (!db.expenseCategories.includes(name)) db.expenseCategories.push(name); });
   return db.expenseCategories;
 }
 function refreshExpenseCategorySelect(selected = "") {
@@ -2516,7 +2541,7 @@ function renderExpenseCategoryManager() {
   const readOnly = isReadOnlyMode();
   const v = getActiveVehicle();
   const colorMap = getExpenseCategoryColorMap((v?.expenses || []).map(e => ({...e, category: e.category || categorizeExpense(e.info)})));
-  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full shrink-0" style="background:${colorMap[cat] || '#e2e8f0'}"></span><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" title="Sauvegarder" aria-label="Sauvegarder" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">💾</button></div>`).join("");
+  host.innerHTML = getExpenseCategories().map((cat, i) => `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full shrink-0" style="background:${colorMap[cat] || '#e2e8f0'}"></span><input id="expenseCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameExpenseCategory(${i})" title="Sauvegarder" aria-label="Sauvegarder" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold disabled:opacity-40">💾</button><button type="button" ${readOnly ? "disabled" : ""} onclick="deleteExpenseCategory(${i})" title="Supprimer" aria-label="Supprimer" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold disabled:opacity-40">🗑️</button></div>`).join("");
 }
 function addExpenseCategory() {
   if (isReadOnlyMode()) return;
@@ -2527,6 +2552,17 @@ function addExpenseCategory() {
   cats.push(name); saveDB(true); input.value = ""; renderExpenseCategoryManager(); refreshExpenseCategorySelect();
   showToast("Catégorie ajoutée.", "success");
 }
+async function deleteExpenseCategory(index) {
+  if (isReadOnlyMode()) return;
+  const cats = getExpenseCategories(), name = cats[index];
+  if (!name) return;
+  if (["Vidange", "Réparation", "Assurance", "Divers"].includes(name)) return showToast("Cette catégorie essentielle ne peut pas être supprimée.", "warning");
+  if (!await showConfirmDialog(`Supprimer la catégorie « ${name} » ? Les dépenses concernées seront reclassées dans « Divers ».`)) return;
+  (db.vehicles || []).forEach(vehicle => (vehicle.expenses || []).forEach(expense => { if (expense.category === name) expense.category = "Divers"; }));
+  cats.splice(index, 1); saveDB(true); renderExpenseCategoryManager(); refreshExpenseCategorySelect(); refreshAllViews();
+  showToast("Catégorie supprimée.", "success");
+}
+
 function renameExpenseCategory(index) {
   if (isReadOnlyMode()) return;
   const cats = getExpenseCategories(), oldName = cats[index], input = document.getElementById(`expenseCategoryEdit${index}`), newName = (input?.value || "").trim();
@@ -3290,6 +3326,48 @@ function exportBackupJSON() {
   showToast(t("savedOk"), "success");
 }
 
+const DEFAULT_BENEFIT_CATEGORIES = ["Divers"];
+function getBenefitCategories() {
+  if (!Array.isArray(db.benefitCategories) || !db.benefitCategories.length) db.benefitCategories = [...DEFAULT_BENEFIT_CATEGORIES];
+  return db.benefitCategories;
+}
+function refreshBenefitCategorySelect(selected = "Divers") {
+  const select = document.getElementById("bCategory"); if (!select) return;
+  const cats = [...new Set([...getBenefitCategories(), ...(selected && !getBenefitCategories().includes(selected) ? [selected] : [])])];
+  select.innerHTML = cats.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join("");
+  if (selected && cats.includes(selected)) select.value = selected;
+}
+function renderBenefitCategoryManager() {
+  const host = document.getElementById("benefitCategoryManagerList"); if (!host) return;
+  const readOnly = isReadOnlyMode();
+  host.innerHTML = getBenefitCategories().map((cat, i) => `<div class="flex items-center gap-2"><input id="benefitCategoryEdit${i}" type="text" maxlength="40" value="${escapeHtml(cat)}" ${readOnly ? "disabled" : ""} class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" ${readOnly ? "disabled" : ""} onclick="renameBenefitCategory(${i})" title="Sauvegarder" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm disabled:opacity-40">💾</button><button type="button" ${readOnly ? "disabled" : ""} onclick="deleteBenefitCategory(${i})" title="Supprimer" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm disabled:opacity-40">🗑️</button></div>`).join("");
+}
+function addBenefitCategory() {
+  if (isReadOnlyMode()) return;
+  const input = document.getElementById("newBenefitCategory"), name = (input?.value || "").trim();
+  if (!name) return showToast("Saisis un nom de catégorie.", "warning");
+  const cats = getBenefitCategories();
+  if (cats.some(c => c.toLowerCase() === name.toLowerCase())) return showToast("Cette catégorie existe déjà.", "warning");
+  cats.push(name); saveDB(true); input.value = ""; renderBenefitCategoryManager(); refreshBenefitCategorySelect(name); showToast("Catégorie ajoutée.", "success");
+}
+function renameBenefitCategory(index) {
+  if (isReadOnlyMode()) return;
+  const cats = getBenefitCategories(), oldName = cats[index], input = document.getElementById(`benefitCategoryEdit${index}`), newName = (input?.value || "").trim();
+  if (!oldName || !newName) return showToast("Le nom de catégorie ne peut pas être vide.", "warning");
+  if (cats.some((c, i) => i !== index && c.toLowerCase() === newName.toLowerCase())) return showToast("Cette catégorie existe déjà.", "warning");
+  cats[index] = newName;
+  (db.vehicles || []).forEach(vehicle => (vehicle.benefits || []).forEach(benefit => { if (benefit.category === oldName) benefit.category = newName; }));
+  saveDB(true); renderBenefitCategoryManager(); refreshBenefitCategorySelect(newName); refreshAllViews(); showToast("Catégorie modifiée.", "success");
+}
+async function deleteBenefitCategory(index) {
+  if (isReadOnlyMode()) return;
+  const cats = getBenefitCategories(), name = cats[index]; if (!name) return;
+  if (name === "Divers") return showToast("La catégorie Divers ne peut pas être supprimée.", "warning");
+  if (!await showConfirmDialog(`Supprimer la catégorie « ${name} » ? Les bénéfices concernés seront reclassés dans « Divers ».`)) return;
+  (db.vehicles || []).forEach(vehicle => (vehicle.benefits || []).forEach(benefit => { if (benefit.category === name) benefit.category = "Divers"; }));
+  cats.splice(index, 1); saveDB(true); renderBenefitCategoryManager(); refreshBenefitCategorySelect(); refreshAllViews(); showToast("Catégorie supprimée.", "success");
+}
+
 function renderBenefitsTab() {
   const v = getActiveVehicle(); if (!v) return; if (!Array.isArray(v.benefits)) v.benefits = [];
   const sym = getCurrencySymbol(v);
@@ -3384,8 +3462,8 @@ function renderBenefitsTab() {
     const actionCell = canManage
       ? `<button type="button" onclick="editBenefit(${originalIndex})" title="Modifier" aria-label="Modifier" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs cursor-pointer mr-1">✏️</button><button type="button" onclick="deleteBenefit(${originalIndex})" title="Supprimer" aria-label="Supprimer" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs cursor-pointer">🗑️</button>`
       : `<span class="text-xs text-slate-400">—</span>`;
-    return `<tr><td class="py-3 px-3">${fmtDate(x.date)}${isSaleBenefit ? ' <span class="text-xs text-emerald-700 font-semibold">(Vente)</span>' : ''}</td><td class="py-3 px-3">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
-  }).join('') : `<tr><td colspan="3" class="py-4 text-center text-slate-400">Aucune rentrée d'argent enregistrée.</td></tr>`;
+    return `<tr><td class="py-3 px-3">${fmtDate(x.date)}${isSaleBenefit ? ' <span class="text-xs text-emerald-700 font-semibold">(Vente)</span>' : ''}</td><td class="py-3 px-3">${escapeHtml(x.category || (isSaleBenefit ? 'Vente' : 'Divers'))}</td><td class="py-3 px-3">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
+  }).join('') : `<tr><td colspan="4" class="py-4 text-center text-slate-400">Aucune rentrée d'argent enregistrée.</td></tr>`;
 
   const dailyTotals = {};
   list.forEach(x => { const d = x.date; if (d) dailyTotals[d] = (dailyTotals[d] || 0) + Number(x.amount || 0); });
@@ -3425,9 +3503,9 @@ function renderBenefitsTab() {
   });
 }
 
-function openBenefitModal() { if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v || v.saleDate) return; document.getElementById('bEditIndex').value = ''; document.getElementById('benefitModalTitle').textContent = 'Ajouter une rentrée d’argent'; document.getElementById('bDate').value = new Date().toISOString().slice(0, 10); document.getElementById('bAmount').value = ''; document.getElementById('bSaleCheck').checked = false; document.getElementById('bSaleCheck').disabled = false; document.getElementById('benefitModal').classList.remove('hidden'); }
-function editBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMode() || !v.benefits?.[idx]) return; const b = v.benefits[idx]; const isSale = !!v.saleDate && (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === b.date && Math.abs(Number(e.cost || 0) - Number(b.amount || 0)) < 0.01); if (v.saleDate && !isSale) return; document.getElementById('bEditIndex').value = String(idx); document.getElementById('benefitModalTitle').textContent = isSale ? 'Modifier la vente du véhicule' : 'Modifier la rentrée d’argent'; document.getElementById('bDate').value = b.date; document.getElementById('bAmount').value = b.amount; document.getElementById('bSaleCheck').checked = isSale; document.getElementById('bSaleCheck').disabled = isSale; document.getElementById('benefitModal').classList.remove('hidden'); }
-document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); const v = getActiveVehicle(); if (!v || isReadOnlyMode()) return; if (!Array.isArray(v.benefits)) v.benefits = []; const editRaw=document.getElementById('bEditIndex').value, editIdx=editRaw === '' ? -1 : Number(editRaw), bDate=document.getElementById('bDate').value, bAmount=parseFloat(document.getElementById('bAmount').value); if (editIdx >= 0) { const b=v.benefits[editIdx]; if (!b) return; const wasSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !wasSale) return; b.date=bDate; b.amount=bAmount; if (wasSale) { const sale=(v.expenses||[]).filter(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]; if(sale){sale.date=bDate;sale.cost=bAmount;} v.saleDate=bDate; } } else { if (v.saleDate) return; v.benefits.push({date:bDate,amount:bAmount}); if(document.getElementById('bSaleCheck').checked){ if(!Array.isArray(v.expenses))v.expenses=[]; v.expenses.push({date:bDate,info:'Vente du véhicule',category:'Vente',cost:bAmount,odometer:0}); v.saleDate=bDate; v.soldSnapshot=computeVehicleMetrics(v); } } saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t('benefitSaved'), 'success'); });
+function openBenefitModal() { if (isReadOnlyMode()) return; const v = getActiveVehicle(); if (!v || v.saleDate) return; document.getElementById('bEditIndex').value = ''; document.getElementById('benefitModalTitle').textContent = 'Ajouter une rentrée d’argent'; document.getElementById('bDate').value = new Date().toISOString().slice(0, 10); document.getElementById('bAmount').value = ''; refreshBenefitCategorySelect('Divers'); document.getElementById('bSaleCheck').checked = false; document.getElementById('bSaleCheck').disabled = false; document.getElementById('benefitModal').classList.remove('hidden'); }
+function editBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMode() || !v.benefits?.[idx]) return; const b = v.benefits[idx]; const isSale = !!v.saleDate && (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === b.date && Math.abs(Number(e.cost || 0) - Number(b.amount || 0)) < 0.01); if (v.saleDate && !isSale) return; document.getElementById('bEditIndex').value = String(idx); document.getElementById('benefitModalTitle').textContent = isSale ? 'Modifier la vente du véhicule' : 'Modifier la rentrée d’argent'; document.getElementById('bDate').value = b.date; document.getElementById('bAmount').value = b.amount; refreshBenefitCategorySelect(b.category || (isSale ? 'Vente' : 'Divers')); document.getElementById('bSaleCheck').checked = isSale; document.getElementById('bSaleCheck').disabled = isSale; document.getElementById('benefitModal').classList.remove('hidden'); }
+document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); const v = getActiveVehicle(); if (!v || isReadOnlyMode()) return; if (!Array.isArray(v.benefits)) v.benefits = []; const editRaw=document.getElementById('bEditIndex').value, editIdx=editRaw === '' ? -1 : Number(editRaw), bDate=document.getElementById('bDate').value, bAmount=parseFloat(document.getElementById('bAmount').value); if (editIdx >= 0) { const b=v.benefits[editIdx]; if (!b) return; const wasSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !wasSale) return; b.date=bDate; b.amount=bAmount; b.category=wasSale ? 'Vente' : document.getElementById('bCategory').value; if (wasSale) { const sale=(v.expenses||[]).filter(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]; if(sale){sale.date=bDate;sale.cost=bAmount;} v.saleDate=bDate; } } else { if (v.saleDate) return; v.benefits.push({date:bDate,amount:bAmount,category:document.getElementById('bSaleCheck').checked ? 'Vente' : document.getElementById('bCategory').value}); if(document.getElementById('bSaleCheck').checked){ if(!Array.isArray(v.expenses))v.expenses=[]; v.expenses.push({date:bDate,info:'Vente du véhicule',category:'Vente',cost:bAmount,odometer:0}); v.saleDate=bDate; v.soldSnapshot=computeVehicleMetrics(v); } } saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t('benefitSaved'), 'success'); });
 async function deleteBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMode() || !v.benefits?.[idx]) return; const b=v.benefits[idx]; const isSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !isSale) return; if (!await showConfirmDialog(t('confirmDelBenefit'))) return; v.benefits.splice(idx,1); if(isSale){ v.expenses=(v.expenses||[]).filter(e=>!(String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01)); v.saleDate=''; v.soldSnapshot=null; } saveDB(true); refreshAllViews(); showToast(t('benefitDeleted'), 'info'); }
 
 function switchTab(tabName) {
@@ -3438,7 +3516,7 @@ function switchTab(tabName) {
     b.classList.toggle("border-transparent", !active);
     b.classList.toggle("text-slate-500", !active);
   });
-  ["quick", "dashboard", "fuel-details", "expenses-details", "expense-categories", "benefits", "vehicles"].forEach(tabKey => {
+  ["quick", "dashboard", "fuel-details", "expenses-details", "expense-categories", "benefits", "benefit-categories", "vehicles"].forEach(tabKey => {
     const el = document.getElementById("tab-" + tabKey);
     if (el) el.classList.toggle("hidden", tabKey !== tabName);
   });
@@ -3449,6 +3527,7 @@ function switchTab(tabName) {
   if (tabName === "expenses-details") renderExpenseDetailsTab();
   if (tabName === "expense-categories") renderExpenseCategoryManager();
   if (tabName === "benefits") renderBenefitsTab();
+  if (tabName === "benefit-categories") renderBenefitCategoryManager();
 }
 
 function closeModal(id) {
