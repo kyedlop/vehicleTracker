@@ -1793,9 +1793,10 @@ function refreshAllViews() {
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Distance</div>
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <div class="text-2xl font-bold text-indigo-600">${fmtNum(m.totalKmDriven, 0)} km</div>
-        <div class="text-xs font-semibold text-slate-700 bg-indigo-50 px-2.5 py-1 rounded-lg">Compteur : <strong>${fmtNum(m.currentOdometer, 0)} km</strong></div>
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span class="text-2xl font-bold text-indigo-600">${fmtNum(m.totalKmDriven, 0)}km</span>
+        <span class="text-slate-300 font-bold">•</span>
+        <span class="text-2xl font-bold text-slate-900">Compteur: ${fmtNum(m.currentOdometer, 0)} km</span>
       </div>
       <div class="text-xs text-slate-500 mt-1.5 leading-relaxed">${yearlyDistancesHtml}</div>
     </div>
@@ -2279,7 +2280,7 @@ function renderFuelDetailsTab() {
     conso100: betweenFillups.reduce((sum, x) => sum + x.conso100, 0) / betweenFillups.length,
     cost100: betweenFillups.reduce((sum, x) => sum + x.cost100, 0) / betweenFillups.length
   } : null;
-  const renderBetweenFillupLine = (label, item) => `<div class="flex items-start justify-between gap-2 text-xs text-slate-600"><span>${label}</span><span class="text-right tabular-nums"><strong class="text-slate-800">${item ? fmtNum(item.dist, 0) + ' km' : '—'}</strong> <span class="text-slate-500">(${item ? fmtNum(item.conso100, 2) + ' ' + consoUnit + ' • ' + fmtEur(item.cost100, 2, v) + ' / 100 km' : '—'})</span></span></div>`;
+  const renderBetweenFillupLine = (label, item) => `<div class="flex items-start justify-between gap-2 text-xs text-slate-600"><span>${label}</span><span class="text-right tabular-nums"><strong class="text-slate-800">${item ? fmtNum(item.dist, 0) + ' km' : '—'}</strong> <span class="text-slate-500">(${item ? fmtNum(item.conso100, 2) + consoUnit + ' • ' + fmtEur(item.cost100, 2, v) + '/100 km' : '—'})</span></span></div>`;
 
   // Totaux annuels de carburant, présentés avec les mêmes couleurs pastel que les années d'assurance.
   const fuelByYear = {};
