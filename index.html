@@ -1435,11 +1435,9 @@ document.getElementById("vehicleSelect")?.addEventListener("change", (e) => {
 function computeVehicleMetrics(v) {
   if (v && v.soldSnapshot && !v.isDemo) return v.soldSnapshot;
   const sortedFuel = [...(v.fuelLogs || [])].sort((a, b) => (Number(a.odometer) || 0) - (Number(b.odometer) || 0));
-  // Les deux premières lignes de l'historique (tri par défaut : date récente → ancienne)
-  // restent visibles, mais sont exclues de TOUS les calculs qui exploitent les pleins.
-  const excludedFuelRows = new Set([...(v.fuelLogs || [])]
-    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (Number(b.odometer) || 0) - (Number(a.odometer) || 0))
-    .slice(0, 2));
+  // Les deux lignes les plus anciennes de l'historique restent visibles,
+  // mais sont exclues de TOUS les calculs qui exploitent les pleins.
+  const excludedFuelRows = new Set(sortedFuel.slice(0, 2));
   const calculationSortedFuel = sortedFuel.filter(row => !excludedFuelRows.has(row));
   const enrichedFuel = [];
   let totalFuelCost = 0;
@@ -3460,14 +3458,30 @@ function renderBenefitsTab() {
     </div>
   `;
 
+  const BENEFIT_CATEGORY_PALETTE = ["#bbf7d0", "#bfdbfe", "#fde68a", "#ddd6fe", "#fbcfe8", "#a5f3fc", "#fed7aa", "#d9f99d", "#fecaca", "#cbd5e1"];
+  const benefitTotalsByCat = {};
+  list.forEach(x => {
+    const isSale = (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === x.date && Math.abs(Number(e.cost || 0) - Number(x.amount || 0)) < 0.01);
+    const cat = x.category || (isSale ? 'Vente' : 'Divers');
+    benefitTotalsByCat[cat] = (benefitTotalsByCat[cat] || 0) + Number(x.amount || 0);
+  });
+  const benefitCategoryColors = Object.entries(benefitTotalsByCat)
+    .sort((a, b) => b[1] - a[1])
+    .reduce((map, entry, i) => {
+      map[entry[0]] = BENEFIT_CATEGORY_PALETTE[i % BENEFIT_CATEGORY_PALETTE.length];
+      return map;
+    }, {});
+
   document.getElementById('benefitTableBody').innerHTML = list.length ? [...list].sort((a, b) => b.date.localeCompare(a.date)).map((x) => {
     const originalIndex = v.benefits.indexOf(x);
     const isSaleBenefit = (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === x.date && Math.abs(Number(e.cost || 0) - Number(x.amount || 0)) < 0.01);
+    const catLabel = x.category || (isSaleBenefit ? 'Vente' : 'Divers');
+    const badgeBg = isSaleBenefit ? '#a7f3d0' : (benefitCategoryColors[catLabel] || '#e2e8f0');
     const canManage = !isReadOnlyMode() && (!v.saleDate || isSaleBenefit);
     const actionCell = canManage
       ? `<button type="button" onclick="editBenefit(${originalIndex})" title="Modifier" aria-label="Modifier" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs cursor-pointer mr-1">✏️</button><button type="button" onclick="deleteBenefit(${originalIndex})" title="Supprimer" aria-label="Supprimer" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs cursor-pointer">🗑️</button>`
       : `<span class="text-xs text-slate-400">—</span>`;
-    return `<tr><td class="py-3 px-3">${fmtDate(x.date)}${isSaleBenefit ? ' <span class="text-xs text-emerald-700 font-semibold">(Vente)</span>' : ''}</td><td class="py-3 px-3">${escapeHtml(x.category || (isSaleBenefit ? 'Vente' : 'Divers'))}</td><td class="py-3 px-3">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
+    return `<tr class="hover:bg-slate-50"><td class="py-3 px-3">${fmtDate(x.date)}${isSaleBenefit ? ' <span class="text-xs text-emerald-700 font-semibold">(Vente)</span>' : ''}</td><td class="py-3 px-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-slate-800 text-xs font-semibold" style="background:${badgeBg}">${escapeHtml(catLabel)}</span></td><td class="py-3 px-3 font-semibold">${fmtEur(x.amount, 2, v)}</td><td class="py-3 px-3">${actionCell}</td></tr>`;
   }).join('') : `<tr><td colspan="4" class="py-4 text-center text-slate-400">Aucune rentrée d'argent enregistrée.</td></tr>`;
 
   const dailyTotals = {};
