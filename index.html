@@ -1435,8 +1435,12 @@ document.getElementById("vehicleSelect")?.addEventListener("change", (e) => {
 function computeVehicleMetrics(v) {
   if (v && v.soldSnapshot && !v.isDemo) return v.soldSnapshot;
   const sortedFuel = [...(v.fuelLogs || [])].sort((a, b) => (Number(a.odometer) || 0) - (Number(b.odometer) || 0));
-  // Les deux premières lignes visibles par défaut dans l’historique (date récente → ancienne) restent affichées, mais sont exclues des calculs de consommation.
-  const excludedFuelRows = new Set([...(v.fuelLogs || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (Number(b.odometer) || 0) - (Number(a.odometer) || 0)).slice(0, 2));
+  // Les deux premières lignes de l'historique (tri par défaut : date récente → ancienne)
+  // restent visibles, mais sont exclues de TOUS les calculs qui exploitent les pleins.
+  const excludedFuelRows = new Set([...(v.fuelLogs || [])]
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (Number(b.odometer) || 0) - (Number(a.odometer) || 0))
+    .slice(0, 2));
+  const calculationSortedFuel = sortedFuel.filter(row => !excludedFuelRows.has(row));
   const enrichedFuel = [];
   let totalFuelCost = 0;
   let totalLiters = 0;
@@ -1452,15 +1456,15 @@ function computeVehicleMetrics(v) {
     const conso100 = excludedFuelRows.has(row) ? null : ((dist > 0 && liters > 0) ? (liters / dist) * 100 : null);
     const cost100 = (dist > 0 && row.cost > 0) ? (row.cost / dist) * 100 : null;
 
-    if (row.cost > 0) {
-      totalFuelCost += row.cost;
-      totalLiters += liters;
+    if (!excludedFuelRows.has(row) && row.cost > 0) {
+      totalFuelCost += Number(row.cost) || 0;
+      totalLiters += Number(liters) || 0;
       totalFuelDist += dist;
     }
     if (conso100 !== null) {
       validConsoList.push({ ...row, days, dist, liters, conso100, cost100 });
     }
-    enrichedFuel.push({ ...row, days, dist, liters, conso100, cost100 });
+    enrichedFuel.push({ ...row, days, dist, liters, conso100, cost100, excludedFromCalculations: excludedFuelRows.has(row) });
   }
 
   const sortedExp = [...(v.expenses || [])].sort((a, b) => new Date(a.date) - new Date(b.date) || (Number(a.odometer) || 0) - (Number(b.odometer) || 0));
@@ -1474,7 +1478,7 @@ function computeVehicleMetrics(v) {
   });
 
   const odoEvents = [{ date: v.purchaseDate, odometer: v.initialOdometer }];
-  sortedFuel.forEach(f => {
+  calculationSortedFuel.forEach(f => {
     if (f.date && f.odometer > 0) odoEvents.push({ date: f.date, odometer: f.odometer });
   });
   sortedExp.forEach(e => {
@@ -1496,7 +1500,7 @@ function computeVehicleMetrics(v) {
     }
   });
 
-  const maxFuelOdo = sortedFuel.length ? (Number(sortedFuel[sortedFuel.length - 1].odometer) || 0) : v.initialOdometer;
+  const maxFuelOdo = calculationSortedFuel.length ? (Number(calculationSortedFuel[calculationSortedFuel.length - 1].odometer) || 0) : v.initialOdometer;
   const maxExpOdo = sortedExp.length ? Math.max(...sortedExp.map(e => Number(e.odometer) || 0)) : v.initialOdometer;
   const currentOdometer = Math.max(Number(v.initialOdometer) || 0, maxFuelOdo, maxExpOdo);
   const totalKmDriven = Math.max(0, currentOdometer - (Number(v.initialOdometer) || 0));
@@ -1533,7 +1537,7 @@ function computeVehicleMetrics(v) {
     : 0;
   const minConso = validConsoList.length ? Math.min(...validConsoList.map(x => x.conso100)) : 0;
   const maxConso = validConsoList.length ? Math.max(...validConsoList.map(x => x.conso100)) : 0;
-  const pricedLogs = sortedFuel.filter(x => x.pricePerLiter > 0);
+  const pricedLogs = calculationSortedFuel.filter(x => x.pricePerLiter > 0);
   const minPriceLiter = pricedLogs.length ? Math.min(...pricedLogs.map(x => x.pricePerLiter)) : 0;
   const maxPriceLiter = pricedLogs.length ? Math.max(...pricedLogs.map(x => x.pricePerLiter)) : 0;
 
@@ -1605,7 +1609,7 @@ function computeVehicleMetrics(v) {
   }
 
   return {
-    enrichedFuel, enrichedExp, totalFuelCost, totalLiters, totalExpenses, insuranceByYear, expenseCategoriesByYear,
+    enrichedFuel, calculationFuel: enrichedFuel.filter(x => !x.excludedFromCalculations), enrichedExp, totalFuelCost, totalLiters, totalExpenses, insuranceByYear, expenseCategoriesByYear,
     currentOdometer, totalKmDriven, distanceByYear, daysOwned, yearsOwned, remDays,
     kmPerDay, kmPerWeek, kmPerYear, depPerDay, depPerMonth, totalDepreciation, currentValue,
     costPerDay, costPerKm, totalCostPerDay, totalCostPerMonth, totalCostPerKm, fuelCostPerKm,
@@ -1752,7 +1756,8 @@ function refreshAllViews() {
     : "Aucune distance enregistrée";
 
   const renderCatYearLine = (label, colorClass, dataObj) => {
-    const yrs = Object.keys(dataObj || {}).sort();
+    const shouldHideZeroYears = dataObj === m.expenseCategoriesByYear.Vidange || dataObj === m.expenseCategoriesByYear.Réparation;
+    const yrs = Object.keys(dataObj || {}).filter(yr => !shouldHideZeroYears || Number(dataObj[yr] || 0) !== 0).sort();
     const prefix = label ? `<span class="font-semibold ${colorClass}">${label} :</span> ` : "";
     return `
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">
@@ -2243,7 +2248,7 @@ function renderFuelDetailsTab() {
   const avgPriceLiter = m.totalLiters > 0 ? m.totalFuelCost / m.totalLiters : 0;
   const avgCost100 = m.avgConso100 * avgPriceLiter;
 
-  const pricedLogs = m.enrichedFuel.filter(x => x.pricePerLiter > 0);
+  const pricedLogs = m.calculationFuel.filter(x => x.pricePerLiter > 0);
   let trendPrice3M = 0;
   let trendConso3M = 0;
   if (pricedLogs.length > 0) {
@@ -2261,7 +2266,7 @@ function renderFuelDetailsTab() {
 
   // Distances entre deux pleins : exclure les deux premières lignes de l'historique
   // et ignorer les intervalles supérieurs à 1 750 km.
-  const betweenFillups = m.enrichedFuel.filter(x => {
+  const betweenFillups = m.calculationFuel.filter(x => {
     const distance = Number(x.dist) || 0;
     return distance > 0 && distance <= 1750 && Number(x.liters) > 0;
   }).map(x => ({
@@ -2280,7 +2285,7 @@ function renderFuelDetailsTab() {
 
   // Totaux annuels de carburant, présentés avec les mêmes couleurs pastel que les années d'assurance.
   const fuelByYear = {};
-  m.enrichedFuel.forEach(row => {
+  m.calculationFuel.forEach(row => {
     const year = String(row.date || '').slice(0, 4);
     if (!year) return;
     if (!fuelByYear[year]) fuelByYear[year] = { cost: 0, liters: 0 };
@@ -2306,7 +2311,7 @@ function renderFuelDetailsTab() {
     { name: "Automne (Sep)", emoji: "🍂", months: [9, 10, 11] }
   ];
   const seasonsLinesHtml = seasons.map(se => {
-    const logs = m.enrichedFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && se.months.includes(new Date(x.date + "T12:00:00").getMonth() + 1));
+    const logs = m.calculationFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && se.months.includes(new Date(x.date + "T12:00:00").getMonth() + 1));
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
     const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
     const current = se.months.includes(currentMonth);
@@ -2317,7 +2322,7 @@ function renderFuelDetailsTab() {
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Conso Moyenne</div>
       <div class="text-2xl font-bold text-blue-600">${fmtNum(m.avgConso100, 2)} ${consoUnit}</div>
-      <div class="text-xs text-slate-500 mt-1">Sur ${m.enrichedFuel.filter(x => x.conso100 !== null).length} pleins</div>
+      <div class="text-xs text-slate-500 mt-1">Sur ${m.calculationFuel.filter(x => x.conso100 !== null).length} pleins</div>
       <div class="mt-2 pt-2 border-t border-slate-100 space-y-1">
         ${seasonsLinesHtml}
       </div>
@@ -2350,7 +2355,7 @@ function renderFuelDetailsTab() {
         <span class="text-slate-300 font-bold">•</span>
         <span class="text-2xl font-bold text-blue-600">${fmtNum(m.totalLiters, 2)} ${unit}</span>
       </div>
-      <div class="text-xs text-slate-500 mt-1.5">${m.enrichedFuel.filter(x => x.cost > 0).length} pleins enregistrés</div>
+      <div class="text-xs text-slate-500 mt-1.5">${m.calculationFuel.filter(x => x.cost > 0).length} pleins pris en compte</div>
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100"><strong class="text-amber-600">${fmtEur(m.totalFuelCost / Math.max(1, m.daysOwned), 2, v)} / jour</strong> en moyenne</div>
       <div class="mt-2 pt-2 border-t border-slate-100">
         <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Budget & volume par année</div>
@@ -2361,7 +2366,7 @@ function renderFuelDetailsTab() {
 
   const period = document.getElementById("fuelDetailPeriod").value;
   const typeFilter = document.getElementById("fuelDetailTypeFilter").value;
-  let series = m.enrichedFuel.filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
+  let series = m.calculationFuel.filter(x => (x.conso100 !== null || x.pricePerLiter > 0));
   if (typeFilter !== "ALL") {
     series = series.filter(x => x.fuelType === typeFilter);
   }
