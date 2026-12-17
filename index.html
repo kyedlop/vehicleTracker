@@ -127,14 +127,11 @@
 
     <!-- Contenu principal -->
     <main class="max-w-7xl mx-auto px-4 py-5">
-      <!-- Bandeau mode démo / lecture seule -->
-      <div id="demoReadOnlyBanner" class="mb-5 p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
-        <!-- <span>👁️ <strong>Mode démonstration (visu uniquement)</strong> : consultez Démo. Connectez-vous avec Google pour créer votre propre véhicule.</span> -->
+      
         <button type="button" onclick="openVehicleModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
           Se connecter
         </button>
-      </div>
-
+      
       <!-- Bandeau de synchronisation -->
       <div id="unsavedBanner" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
         <span id="unsavedBannerText">⚠️ Données modifiées localement. Exportez <strong>autotrack_data.json</strong> pour garder une copie locale.</span>
@@ -156,46 +153,16 @@
       <section id="tab-quick" class="space-y-4">
         <p id="quickUpdated" class="text-xs text-slate-500 text-left"></p>
         <div id="quickNearbyEnergyCard" class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200">
-          <div class="flex items-center justify-between gap-2 mb-2.5">
-            <h3 class="text-sm font-bold text-slate-900">⛽ A proximité</h3>
-            <button type="button" onclick="loadNearbyStations(true)" class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">📍 Actualiser</button>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                <span>⛽ Carburant</span>
-                <span id="nearbyFuelProgressPercent" class="hidden tabular-nums font-semibold text-amber-600">0%</span>
-              </div>
-              <div id="nearbyFuelProgressContainer" class="hidden w-full bg-slate-100 rounded-full h-1 overflow-hidden mb-1.5">
-                <div id="nearbyFuelProgressBar" class="bg-amber-500 h-1 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-              </div>
-              <div id="nearbyFuelLines" class="space-y-1 text-xs text-slate-600">
-                <div class="text-slate-400 italic">Chargement des stations carburant…</div>
-              </div>
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <span>⛽ Carburant à proximité</span>
+              <span id="nearbyFuelProgressPercent" class="hidden tabular-nums font-semibold text-amber-600">0%</span>
             </div>
-            <div>
-              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                <span>⚡ Électricité (sans abo)</span>
-                <span id="nearbyElecProgressPercent" class="hidden tabular-nums font-semibold text-sky-600">0%</span>
-              </div>
-              <div id="nearbyElecProgressContainer" class="hidden w-full bg-slate-100 rounded-full h-1 overflow-hidden mb-1.5">
-                <div id="nearbyElecProgressBar" class="bg-sky-500 h-1 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-              </div>
-              <div id="nearbyElecLines" class="space-y-1 text-xs text-slate-600">
-                <div class="text-slate-400 italic">Chargement des bornes électriques…</div>
-              </div>
+            <div id="nearbyFuelProgressContainer" class="hidden w-full bg-slate-100 rounded-full h-1 overflow-hidden mb-1.5">
+              <div id="nearbyFuelProgressBar" class="bg-amber-500 h-1 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
             </div>
-            <div>
-              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                <span>⚡ Électricité (avec abo)</span>
-                <span id="nearbyElecSubProgressPercent" class="hidden tabular-nums font-semibold text-violet-600">0%</span>
-              </div>
-              <div id="nearbyElecSubProgressContainer" class="hidden w-full bg-slate-100 rounded-full h-1 overflow-hidden mb-1.5">
-                <div id="nearbyElecSubProgressBar" class="bg-violet-500 h-1 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-              </div>
-              <div id="nearbyElecSubLines" class="space-y-1 text-xs text-slate-600">
-                <div class="text-slate-400 italic">Chargement des bornes (avec abo)…</div>
-              </div>
+            <div id="nearbyFuelLines" class="space-y-1 text-xs text-slate-600">
+              <div class="text-slate-400 italic">Chargement…</div>
             </div>
           </div>
         </div>
@@ -2524,7 +2491,7 @@ function renderFuelDetailsTab() {
   renderFuelDetailsTable();
 }
 
-let nearbyStationsCache = { key: null, ts: 0, fuel: [], elec: [], elecSub: [] };
+let nearbyStationsCache = { key: null, ts: 0, fuel: [] };
 
 function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -2566,16 +2533,12 @@ function openNavChooser(badgeText, kindLabel, lat, lon, fallbackQuery) {
   window.open(navUrl, "_blank", "noopener,noreferrer");
 }
 
-function renderNearbyLinesInDOM(fuelItems, elecItems, elecSubItems = [], errorMsg = "") {
+function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
   const fuelBox = document.getElementById("nearbyFuelLines");
-  const elecBox = document.getElementById("nearbyElecLines");
-  const elecSubBox = document.getElementById("nearbyElecSubLines");
-  if (!fuelBox || !elecBox || !elecSubBox) return;
+  if (!fuelBox) return;
 
   if (errorMsg) {
     fuelBox.innerHTML = `<div class="text-rose-500 text-[11px]">${escapeHtml(errorMsg)}</div>`;
-    elecBox.innerHTML = `<div class="text-rose-500 text-[11px]">${escapeHtml(errorMsg)}</div>`;
-    elecSubBox.innerHTML = `<div class="text-rose-500 text-[11px]">${escapeHtml(errorMsg)}</div>`;
     return;
   }
 
@@ -2603,14 +2566,6 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, elecSubItems = [], errorMs
   fuelBox.innerHTML = fuelItems.length
     ? fuelItems.map(item => renderRow(item, "Carburant", "Plus proche", "bg-blue-100 text-blue-800", "text-amber-700")).join("")
     : `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 5 km.</div>`;
-
-  elecBox.innerHTML = elecItems.length
-    ? elecItems.map(item => renderRow(item, "Électricité (sans abo)", "Plus proche", "bg-blue-100 text-blue-800", "text-sky-700")).join("")
-    : `<div class="text-slate-400 italic">Aucune borne trouvée dans un rayon de 5 km.</div>`;
-
-  elecSubBox.innerHTML = elecSubItems.length
-    ? elecSubItems.map(item => renderRow(item, "Électricité (avec abo)", "Plus proche", "bg-violet-100 text-violet-800", "text-violet-700")).join("")
-    : `<div class="text-slate-400 italic">Aucune borne trouvée dans un rayon de 5 km.</div>`;
 }
 
 let cachedUserPos = null;
@@ -2861,9 +2816,7 @@ function setNearbyProgress(percent, text, visible = true) {
 
 function setSubNearbyProgress(kind, percent, visible = true) {
   const prefixMap = {
-    fuel: "nearbyFuelProgress",
-    elec: "nearbyElecProgress",
-    elecSub: "nearbyElecSubProgress"
+    fuel: "nearbyFuelProgress"
   };
   const prefix = prefixMap[kind];
   if (!prefix) return;
@@ -2886,37 +2839,25 @@ function setSubNearbyProgress(kind, percent, visible = true) {
 async function loadNearbyStations(forceRefresh = false) {
   const v = getActiveVehicle();
   const fuelBox = document.getElementById("nearbyFuelLines");
-  const elecBox = document.getElementById("nearbyElecLines");
-  const elecSubBox = document.getElementById("nearbyElecSubLines");
-  if (!v || !fuelBox || !elecBox || !elecSubBox) return;
+  if (!v || !fuelBox) return;
 
   const now = Date.now();
   const cacheKey = `${v.id}_${v.fuelType || ""}`;
   if (!forceRefresh && nearbyStationsCache.key === cacheKey && (now - nearbyStationsCache.ts) < 600000) {
     setNearbyProgress(100, "Données à jour", false);
     setSubNearbyProgress("fuel", 100, false);
-    setSubNearbyProgress("elec", 100, false);
-    setSubNearbyProgress("elecSub", 100, false);
-    renderNearbyLinesInDOM(nearbyStationsCache.fuel, nearbyStationsCache.elec, nearbyStationsCache.elecSub);
+    renderNearbyLinesInDOM(nearbyStationsCache.fuel);
     return;
   }
 
   let progressVal = 8;
   let fuelProg = 10;
-  let elecProg = 10;
-  let elecSubProg = 10;
   let fuelDone = false;
-  let elecDone = false;
-  let elecSubDone = false;
 
   setNearbyProgress(progressVal, "Récupération de votre position…", true);
   setSubNearbyProgress("fuel", fuelProg, true);
-  setSubNearbyProgress("elec", elecProg, true);
-  setSubNearbyProgress("elecSub", elecSubProg, true);
 
   fuelBox.innerHTML = `<div class="text-slate-400 italic">Chargement des stations carburant…</div>`;
-  elecBox.innerHTML = `<div class="text-slate-400 italic">Chargement des bornes électriques…</div>`;
-  elecSubBox.innerHTML = `<div class="text-slate-400 italic">Chargement des bornes (avec abo)…</div>`;
 
   // Smoothly advance bars while waiting for slow network/GPS calls
   const ticker = setInterval(() => {
@@ -2928,14 +2869,6 @@ async function loadNearbyStations(forceRefresh = false) {
       fuelProg += Math.max(1, (88 - fuelProg) * 0.09);
       setSubNearbyProgress("fuel", fuelProg, true);
     }
-    if (!elecDone && elecProg < 88) {
-      elecProg += Math.max(1, (88 - elecProg) * 0.08);
-      setSubNearbyProgress("elec", elecProg, true);
-    }
-    if (!elecSubDone && elecSubProg < 88) {
-      elecSubProg += Math.max(1, (88 - elecSubProg) * 0.07);
-      setSubNearbyProgress("elecSub", elecSubProg, true);
-    }
   }, 250);
 
   try {
@@ -2946,61 +2879,32 @@ async function loadNearbyStations(forceRefresh = false) {
     const countryCode = await reverseGeocodeCountryCode(pos.lat, pos.lon);
     progressVal = Math.max(progressVal, 50);
     fuelProg = Math.max(fuelProg, 45);
-    elecProg = Math.max(elecProg, 45);
-    elecSubProg = Math.max(elecSubProg, 45);
-    setNearbyProgress(progressVal, "Recherche des carburants et bornes…", true);
+    setNearbyProgress(progressVal, "Recherche des carburants…", true);
     setSubNearbyProgress("fuel", fuelProg, true);
-    setSubNearbyProgress("elec", elecProg, true);
-    setSubNearbyProgress("elecSub", elecSubProg, true);
 
-    const [fuelRes, elecRes] = await Promise.allSettled([
-      fetchNearbyFuelStations(pos.lat, pos.lon, v, countryCode).finally(() => {
-        fuelDone = true;
-        fuelProg = 100;
-        setSubNearbyProgress("fuel", 100, true);
-        progressVal = Math.max(progressVal, elecDone ? 95 : 75);
-        setNearbyProgress(progressVal, elecDone ? "Finalisation…" : "Carburants trouvés, chargement des bornes…", true);
-      }),
-      fetchNearbyElecStations(pos.lat, pos.lon, countryCode).finally(() => {
-        elecDone = true;
-        elecSubDone = true;
-        elecProg = 100;
-        elecSubProg = 100;
-        setSubNearbyProgress("elec", 100, true);
-        setSubNearbyProgress("elecSub", 100, true);
-        progressVal = Math.max(progressVal, fuelDone ? 95 : 75);
-        setNearbyProgress(progressVal, fuelDone ? "Finalisation…" : "Bornes trouvées, chargement des carburants…", true);
-      })
-    ]);
+    const fuelItems = await fetchNearbyFuelStations(pos.lat, pos.lon, v, countryCode).finally(() => {
+      fuelDone = true;
+      fuelProg = 100;
+      setSubNearbyProgress("fuel", 100, true);
+      progressVal = 95;
+      setNearbyProgress(progressVal, "Finalisation…", true);
+    });
 
     clearInterval(ticker);
-    const fuelItems = fuelRes.status === "fulfilled" ? fuelRes.value : [];
-    const elecItems = elecRes.status === "fulfilled" ? elecRes.value : [];
-    // Même base de bornes pour "avec abo" (badge/couleur distincts) en attendant une grille tarifaire abonnement dédiée
-    const elecSubItems = elecItems.map(item => ({
-      ...item,
-      badgeClass: item.badge === "Plus proche gratuit" ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800"
-    }));
-    nearbyStationsCache = { key: cacheKey, ts: now, fuel: fuelItems, elec: elecItems, elecSub: elecSubItems };
+    nearbyStationsCache = { key: cacheKey, ts: now, fuel: fuelItems };
 
     setNearbyProgress(100, "Terminé !", true);
     setSubNearbyProgress("fuel", 100, true);
-    setSubNearbyProgress("elec", 100, true);
-    setSubNearbyProgress("elecSub", 100, true);
-    renderNearbyLinesInDOM(fuelItems, elecItems, elecSubItems);
+    renderNearbyLinesInDOM(fuelItems);
     setTimeout(() => {
       setNearbyProgress(100, "", false);
       setSubNearbyProgress("fuel", 100, false);
-      setSubNearbyProgress("elec", 100, false);
-      setSubNearbyProgress("elecSub", 100, false);
     }, 600);
   } catch (err) {
     clearInterval(ticker);
     setNearbyProgress(0, "", false);
     setSubNearbyProgress("fuel", 0, false);
-    setSubNearbyProgress("elec", 0, false);
-    setSubNearbyProgress("elecSub", 0, false);
-    renderNearbyLinesInDOM([], [], [], "Activez la géolocalisation pour afficher les stations proches.");
+    renderNearbyLinesInDOM([], "Activez la géolocalisation pour afficher les stations proches.");
   }
 }
 
@@ -3583,10 +3487,9 @@ function renderQuickMarketValuation(v, m) {
               ${[["FR","France"],["GB","Royaume-Uni"],["DE","Allemagne"],["NL","Pays-Bas"],["ES","Espagne"],["IT","Italie"],["MU","Maurice"],["CH","Suisse"],["BE","Belgique"],["LU","Luxembourg"],["CA","Canada"],["US","États-Unis"],["IN","Inde"]].map(([code,name]) => `<option value="${code}" ${countryInfo.code===code?"selected":""}>${name}</option>`).join("")}
             </select>
           </label>
-          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${est.vehicleYear} • ${fmtNum(est.odo, 0)} km</span>
         </div>
        <!-- <p class="text-xs text-slate-500 mt-1">Modèle : <strong>${escapeHtml(est.titleBase)}</strong> (${escapeHtml(est.fuelLabel)})</p> -->
-        <p class="text-[11px] text-slate-500 mt-1">Année ${yearMin}–${yearMax}, Entre ${fmtNum(kmMin,0)} km –${fmtNum(kmMax,0)} km (± 10 000 km).</p>
+        <p class="text-[11px] text-slate-500 mt-1">Année: ${yearMin}–${yearMax}, Odo: ${fmtNum(kmMin,0)} km –${fmtNum(kmMax,0)} km.</p>
       </div>
     </div>
 
