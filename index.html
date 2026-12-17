@@ -147,7 +147,7 @@
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">⛽ Moins chers à proximité</div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">⛽ Carburants (plus proche &amp; moins cher)</div>
               <div id="nearbyFuelLines" class="space-y-1 text-xs text-slate-600">
                 <div class="text-slate-400 italic">Chargement des stations carburant…</div>
               </div>
@@ -2522,7 +2522,10 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
   fuelBox.innerHTML = fuelItems.length
     ? fuelItems.map(item => `
         <div class="flex items-center justify-between gap-2 bg-amber-50/70 rounded-md px-2 py-1">
-          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">⛽ ${escapeHtml(item.name)}</span>
+          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">
+            ${item.badge ? `<span class="inline-block mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.badgeClass || 'bg-amber-200 text-amber-900'}">${escapeHtml(item.badge)}</span>` : "⛽ "}
+            ${escapeHtml(item.name)}
+          </span>
           <span class="whitespace-nowrap tabular-nums text-right">
             <strong class="text-amber-700">${escapeHtml(item.price)}</strong>
             <span class="text-slate-500">• ${item.dist.toFixed(1)} km</span>
@@ -2533,7 +2536,10 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
   elecBox.innerHTML = elecItems.length
     ? elecItems.map(item => `
         <div class="flex items-center justify-between gap-2 bg-sky-50/80 rounded-md px-2 py-1">
-          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">⚡ ${escapeHtml(item.name)}</span>
+          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">
+            ${item.badge ? `<span class="inline-block mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.badgeClass || 'bg-sky-200 text-sky-900'}">${escapeHtml(item.badge)}</span>` : "⚡ "}
+            ${escapeHtml(item.name)}
+          </span>
           <span class="whitespace-nowrap tabular-nums text-right">
             <strong class="text-sky-700">${escapeHtml(item.price)}</strong>
             <span class="text-slate-500">• ${item.dist.toFixed(1)} km</span>
@@ -2640,8 +2646,12 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const label = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
       parsed.push({ name: label, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
     }
-    parsed.sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
-    return parsed.slice(0, 2);
+    if (!parsed.length) return [];
+    const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.priceNum - b.priceNum);
+    const byPrice = [...parsed].sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
+    const closest = { ...byDist[0], badge: "Plus proche", badgeClass: "bg-blue-100 text-blue-800" };
+    const cheapest = { ...byPrice[0], badge: "Moins cher", badgeClass: "bg-emerald-100 text-emerald-800" };
+    return [closest, cheapest];
   }
 
   // 2) Partout ailleurs dans le monde : OpenStreetMap (Overpass)
@@ -2657,11 +2667,69 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     parsed.push({ name, price: "Prix local (OSM)", dist, priceNum: 999 });
   }
   parsed.sort((a, b) => a.dist - b.dist);
-  return parsed.slice(0, 2);
+  return parsed.slice(0, 2).map((item, idx) => ({
+    ...item,
+    badge: idx === 0 ? "Plus proche" : "Alternative",
+    badgeClass: idx === 0 ? "bg-blue-100 text-blue-800" : "bg-slate-200 text-slate-700"
+  }));
 }
 
-async function fetchNearbyElecStations(lat, lon) {
-  // Mondial : OpenStreetMap (Overpass) — bornes de recharge publiques
+function parseElecTariffFromText(raw) {
+  const txt = String(raw || "").trim();
+  if (!txt) return { label: "Tarif borne (NC)", num: 999 };
+  if (/gratuit|free/i.test(txt) && !/\d+[.,]\d+\s*€/.test(txt)) return { label: "Gratuit", num: 0 };
+  const m = txt.match(/(\d+(?:[.,]\d+)?)\s*€(?:\s*\/\s*kwh|\s*kwh)?/i);
+  if (m) {
+    const val = parseFloat(m[1].replace(",", "."));
+    if (Number.isFinite(val) && val >= 0) {
+      return { label: `${val.toFixed(2)} €/kWh`, num: val };
+    }
+  }
+  return { label: txt.length > 26 ? txt.slice(0, 24) + "…" : txt, num: 998 };
+}
+
+async function fetchNearbyElecStations(lat, lon, countryCode) {
+  // 1) En France : Base nationale officielle IRVE (data.gouv / OpenDataSoft)
+  if (countryCode === "FR") {
+    try {
+      const where = `within_distance(coordonneesxy, geom'POINT(${lon} ${lat})', 15km)`;
+      const url = `https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/bornes-irve/records?where=${encodeURIComponent(where)}&limit=100`;
+      const resp = await fetch(url);
+      if (resp.ok) {
+        const data = await resp.json();
+        const records = Array.isArray(data?.results) ? data.results : [];
+        const parsed = [];
+        for (const r of records) {
+          const pLat = r?.coordonneesxy?.lat;
+          const pLon = r?.coordonneesxy?.lon;
+          if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+          const dist = haversineKm(lat, lon, pLat, pLon);
+          const name = r.nom_station || r.nom_enseigne || r.adresse_station || "Borne IRVE";
+          const power = r.puissance_nominale ? ` (${Math.round(Number(r.puissance_nominale))} kW)` : "";
+          let priceInfo = { label: "Tarif borne", num: 999 };
+          if (r.gratuit === true || String(r.gratuit).toLowerCase() === "true") {
+            priceInfo = { label: "Gratuit", num: 0 };
+          } else if (r.tarification) {
+            priceInfo = parseElecTariffFromText(r.tarification);
+          }
+          parsed.push({ name: name + power, price: priceInfo.label, sortPrice: priceInfo.num, dist });
+        }
+        if (parsed.length > 0) {
+          const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.sortPrice - b.sortPrice);
+          const withPrice = parsed.filter(p => p.sortPrice < 998);
+          const byPrice = (withPrice.length ? withPrice : parsed).sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
+          return [
+            { ...byDist[0], badge: "Plus proche", badgeClass: "bg-blue-100 text-blue-800" },
+            { ...byPrice[0], badge: withPrice.length ? "Moins cher" : "Proche", badgeClass: "bg-emerald-100 text-emerald-800" }
+          ];
+        }
+      }
+    } catch (e) {
+      console.warn("API IRVE FR indisponible, fallback Overpass", e);
+    }
+  }
+
+  // 2) Fallback mondial : OpenStreetMap (Overpass) — bornes de recharge publiques
   const elements = await fetchOverpassNearby(lat, lon, '[amenity=charging_station]', 15000);
   const parsed = [];
   for (const el of elements) {
@@ -2672,10 +2740,12 @@ async function fetchNearbyElecStations(lat, lon) {
     const name = tags.name || tags.operator || tags.brand || "Borne publique";
     const fee = String(tags.fee || "").toLowerCase();
     const power = tags.capacity ? ` (${tags.capacity} pl.)` : "";
-    const price = fee === "no" ? "Gratuit" : "Sans abo (tarif borne)";
-    const sortPrice = fee === "no" ? 0 : 1;
+    const chargeTag = tags["charge"] || tags["payment:fee"] || "";
+    const priceInfo = fee === "no"
+      ? { label: "Gratuit", num: 0 }
+      : (chargeTag ? parseElecTariffFromText(chargeTag) : { label: "Tarif borne", num: 998 });
     const dist = haversineKm(lat, lon, pLat, pLon);
-    parsed.push({ name: name + power, price, sortPrice, dist });
+    parsed.push({ name: name + power, price: priceInfo.label, sortPrice: priceInfo.num, dist });
   }
   parsed.sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
   return parsed.slice(0, 2);
@@ -2699,7 +2769,7 @@ async function loadNearbyStations(forceRefresh = false) {
     const countryCode = await reverseGeocodeCountryCode(pos.lat, pos.lon);
     const [fuelRes, elecRes] = await Promise.allSettled([
       fetchNearbyFuelStations(pos.lat, pos.lon, v, countryCode),
-      fetchNearbyElecStations(pos.lat, pos.lon)
+      fetchNearbyElecStations(pos.lat, pos.lon, countryCode)
     ]);
     const fuelItems = fuelRes.status === "fulfilled" ? fuelRes.value : [];
     const elecItems = elecRes.status === "fulfilled" ? elecRes.value : [];
