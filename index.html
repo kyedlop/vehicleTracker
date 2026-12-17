@@ -2498,14 +2498,8 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 function detectFuelFieldForVehicle(v) {
-  const ft = String(v?.fuelType || "").toLowerCase();
-  if (ft.includes("gazole") || ft.includes("diesel")) return { label: "Gazole", priceKey: "gazole_prix", name: "Gazole" };
-  if (ft.includes("e85") || ft.includes("éthanol") || ft.includes("ethanol")) return { label: "E85", priceKey: "e85_prix", name: "E85" };
-  if (ft.includes("gpl")) return { label: "GPLc", priceKey: "gplc_prix", name: "GPLc" };
-  if (ft.includes("sp95") && !ft.includes("e10")) return { label: "SP95", priceKey: "sp95_prix", name: "SP95" };
-  if (ft.includes("e10")) return { label: "E10", priceKey: "e10_prix", name: "E10" };
-  // Par défaut (Hybride Essence / Essence) : E05 (SP98) en priorité, sinon E10
-  return { label: "E05", priceKey: "sp98_prix", fallbackKey: "e10_prix", name: "E05" };
+  // Toujours rechercher le prix de l'E10
+  return { label: "E10", priceKey: "e10_prix", name: "E10" };
 }
 
 function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
@@ -2519,12 +2513,20 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
     return;
   }
 
+  const buildNavUrl = (item) => {
+    if (typeof item.lat === "number" && typeof item.lon === "number") {
+      return `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lon}`;
+    }
+    const q = item.address || item.name || "";
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  };
+
   fuelBox.innerHTML = fuelItems.length
     ? fuelItems.map(item => `
         <div class="flex items-center justify-between gap-2 bg-amber-50/70 rounded-md px-2 py-1">
-          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">
+          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.address || item.name)}">
             ${item.badge ? `<span class="inline-block mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.badgeClass || 'bg-amber-200 text-amber-900'}">${escapeHtml(item.badge)}</span>` : "⛽ "}
-            ${escapeHtml(item.name)}
+            <a href="${escapeHtml(buildNavUrl(item))}" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted hover:text-amber-800 cursor-pointer" title="Ouvrir dans Google Maps / Waze (${escapeHtml(item.address || item.name)})">${escapeHtml(item.name)}</a>
           </span>
           <span class="whitespace-nowrap tabular-nums text-right">
             <strong class="text-amber-700">${escapeHtml(item.price)}</strong>
@@ -2536,9 +2538,9 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
   elecBox.innerHTML = elecItems.length
     ? elecItems.map(item => `
         <div class="flex items-center justify-between gap-2 bg-sky-50/80 rounded-md px-2 py-1">
-          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">
+          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.address || item.name)}">
             ${item.badge ? `<span class="inline-block mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${item.badgeClass || 'bg-sky-200 text-sky-900'}">${escapeHtml(item.badge)}</span>` : "⚡ "}
-            ${escapeHtml(item.name)}
+            <a href="${escapeHtml(buildNavUrl(item))}" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted hover:text-sky-800 cursor-pointer" title="Ouvrir dans Google Maps / Waze (${escapeHtml(item.address || item.name)})">${escapeHtml(item.name)}</a>
           </span>
           <span class="whitespace-nowrap tabular-nums text-right">
             <strong class="text-sky-700">${escapeHtml(item.price)}</strong>
@@ -2643,8 +2645,9 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const priceNum = Number(rawPrice);
       if (!Number.isFinite(priceNum) || priceNum <= 0) continue;
       const dist = haversineKm(lat, lon, pLat, pLon);
-      const label = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-      parsed.push({ name: label, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
+      const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
+      const label = (r.nom || r.enseigne || r.marque || r.ville || address);
+      parsed.push({ name: label, address, lat: pLat, lon: pLon, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
     }
     if (!parsed.length) return [];
     const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.priceNum - b.priceNum);
@@ -2664,7 +2667,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     const tags = el.tags || {};
     const name = tags.name || tags.brand || tags.operator || "Station-service";
     const dist = haversineKm(lat, lon, pLat, pLon);
-    parsed.push({ name, price: "Prix local (OSM)", dist, priceNum: 999 });
+    parsed.push({ name, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: "Prix local (OSM)", dist, priceNum: 999 });
   }
   parsed.sort((a, b) => a.dist - b.dist);
   return parsed.slice(0, 2).map((item, idx) => ({
@@ -2712,7 +2715,7 @@ async function fetchNearbyElecStations(lat, lon, countryCode) {
           } else if (r.tarification) {
             priceInfo = parseElecTariffFromText(r.tarification);
           }
-          parsed.push({ name: name + power, price: priceInfo.label, sortPrice: priceInfo.num, dist });
+          parsed.push({ name: name + power, address: r.adresse_station || name, lat: pLat, lon: pLon, price: priceInfo.label, sortPrice: priceInfo.num, dist });
         }
         if (parsed.length > 0) {
           const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.sortPrice - b.sortPrice);
@@ -2745,7 +2748,7 @@ async function fetchNearbyElecStations(lat, lon, countryCode) {
       ? { label: "Gratuit", num: 0 }
       : (chargeTag ? parseElecTariffFromText(chargeTag) : { label: "Tarif borne", num: 998 });
     const dist = haversineKm(lat, lon, pLat, pLon);
-    parsed.push({ name: name + power, price: priceInfo.label, sortPrice: priceInfo.num, dist });
+    parsed.push({ name: name + power, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: priceInfo.label, sortPrice: priceInfo.num, dist });
   }
   parsed.sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
   return parsed.slice(0, 2);
