@@ -2533,7 +2533,7 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
             <span class="text-slate-500">• ${item.dist.toFixed(1)} km</span>
           </span>
         </div>`).join("")
-    : `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 15 km.</div>`;
+    : `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 5 km.</div>`;
 
   elecBox.innerHTML = elecItems.length
     ? elecItems.map(item => `
@@ -2547,7 +2547,7 @@ function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
             <span class="text-slate-500">• ${item.dist.toFixed(1)} km</span>
           </span>
         </div>`).join("")
-    : `<div class="text-slate-400 italic">Aucune borne trouvée dans un rayon de 15 km.</div>`;
+    : `<div class="text-slate-400 italic">Aucune borne trouvée dans un rayon de 5 km.</div>`;
 }
 
 let cachedUserPos = null;
@@ -2608,7 +2608,7 @@ async function reverseGeocodeCountryCode(lat, lon) {
   }
 }
 
-async function fetchOverpassNearby(lat, lon, queryFilter, radiusMeters = 15000) {
+async function fetchOverpassNearby(lat, lon, queryFilter, radiusMeters = 5000) {
   const query = `[out:json][timeout:12];(node${queryFilter}(around:${radiusMeters},${lat},${lon});way${queryFilter}(around:${radiusMeters},${lat},${lon}););out center 40;`;
   const resp = await fetch("https://overpass-api.de/api/interpreter", {
     method: "POST",
@@ -2624,7 +2624,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
   // 1) En France : API officielle avec prix exacts en €/L
   if (countryCode === "FR") {
     const fInfo = detectFuelFieldForVehicle(v);
-    const where = `within_distance(geom, geom'POINT(${lon} ${lat})', 15km)`;
+    const where = `within_distance(geom, geom'POINT(${lon} ${lat})', 5km)`;
     const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
     const resp = await fetch(url);
     if (!resp.ok) throw new Error("API carburants FR indisponible");
@@ -2645,6 +2645,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const priceNum = Number(rawPrice);
       if (!Number.isFinite(priceNum) || priceNum <= 0) continue;
       const dist = haversineKm(lat, lon, pLat, pLon);
+      if (dist > 5) continue;
       const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
       const label = (r.nom || r.enseigne || r.marque || r.ville || address);
       parsed.push({ name: label, address, lat: pLat, lon: pLon, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
@@ -2658,7 +2659,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
   }
 
   // 2) Partout ailleurs dans le monde : OpenStreetMap (Overpass)
-  const elements = await fetchOverpassNearby(lat, lon, '[amenity=fuel]', 15000);
+  const elements = await fetchOverpassNearby(lat, lon, '[amenity=fuel]', 5000);
   const parsed = [];
   for (const el of elements) {
     const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
@@ -2667,6 +2668,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     const tags = el.tags || {};
     const name = tags.name || tags.brand || tags.operator || "Station-service";
     const dist = haversineKm(lat, lon, pLat, pLon);
+    if (dist > 5) continue;
     parsed.push({ name, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: "Prix local (OSM)", dist, priceNum: 999 });
   }
   parsed.sort((a, b) => a.dist - b.dist);
@@ -2680,22 +2682,29 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
 function parseElecTariffFromText(raw) {
   const txt = String(raw || "").trim();
   if (!txt) return { label: "Tarif borne (NC)", num: 999 };
-  if (/gratuit|free/i.test(txt) && !/\d+[.,]\d+\s*€/.test(txt)) return { label: "Gratuit", num: 0 };
-  const m = txt.match(/(\d+(?:[.,]\d+)?)\s*€(?:\s*\/\s*kwh|\s*kwh)?/i);
-  if (m) {
-    const val = parseFloat(m[1].replace(",", "."));
+  if (/\b(gratuit|free)\b/i.test(txt) && !/\d+[.,]?\d*\s*(€|eur)/i.test(txt)) {
+    return { label: "Gratuit", num: 0 };
+  }
+  const mKwh = txt.match(/(\d+(?:[.,]\d+)?)\s*(?:€|eur)\s*(?:\/\s*kwh|par\s*kwh|kwh)?/i);
+  if (mKwh) {
+    const val = parseFloat(mKwh[1].replace(",", "."));
     if (Number.isFinite(val) && val >= 0) {
-      return { label: `${val.toFixed(2)} €/kWh`, num: val };
+      const unitMatch = txt.match(/\/\s*(min|h|heure|session|charge)/i);
+      const unit = unitMatch ? `/${unitMatch[1].toLowerCase()}` : "/kWh";
+      return { label: `${val.toFixed(2)} €${unit}`, num: val };
     }
   }
   return { label: txt.length > 26 ? txt.slice(0, 24) + "…" : txt, num: 998 };
 }
 
 async function fetchNearbyElecStations(lat, lon, countryCode) {
+  const RADIUS_KM = 5;
+  const RADIUS_M = 5000;
+
   // 1) En France : Base nationale officielle IRVE (data.gouv / OpenDataSoft)
   if (countryCode === "FR") {
     try {
-      const where = `within_distance(coordonneesxy, geom'POINT(${lon} ${lat})', 15km)`;
+      const where = `within_distance(coordonneesxy, geom'POINT(${lon} ${lat})', ${RADIUS_KM}km)`;
       const url = `https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/bornes-irve/records?where=${encodeURIComponent(where)}&limit=100`;
       const resp = await fetch(url);
       if (resp.ok) {
@@ -2703,17 +2712,21 @@ async function fetchNearbyElecStations(lat, lon, countryCode) {
         const records = Array.isArray(data?.results) ? data.results : [];
         const parsed = [];
         for (const r of records) {
-          const pLat = r?.coordonneesxy?.lat;
-          const pLon = r?.coordonneesxy?.lon;
-          if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+          const pLat = typeof r?.coordonneesxy?.lat === "number" ? r.coordonneesxy.lat : Number(r?.consolidated_latitude);
+          const pLon = typeof r?.coordonneesxy?.lon === "number" ? r.coordonneesxy.lon : Number(r?.consolidated_longitude);
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) continue;
           const dist = haversineKm(lat, lon, pLat, pLon);
+          if (dist > RADIUS_KM) continue;
           const name = r.nom_station || r.nom_enseigne || r.adresse_station || "Borne IRVE";
           const power = r.puissance_nominale ? ` (${Math.round(Number(r.puissance_nominale))} kW)` : "";
-          let priceInfo = { label: "Tarif borne", num: 999 };
+          let priceInfo = { label: "Tarif borne (NC)", num: 999 };
           if (r.gratuit === true || String(r.gratuit).toLowerCase() === "true") {
             priceInfo = { label: "Gratuit", num: 0 };
-          } else if (r.tarification) {
-            priceInfo = parseElecTariffFromText(r.tarification);
+          } else {
+            const rawTariff = r.tarification || r.prix_kwh || r.observations || r.condition_acces || "";
+            if (rawTariff) {
+              priceInfo = parseElecTariffFromText(rawTariff);
+            }
           }
           parsed.push({ name: name + power, address: r.adresse_station || name, lat: pLat, lon: pLon, price: priceInfo.label, sortPrice: priceInfo.num, dist });
         }
@@ -2733,25 +2746,30 @@ async function fetchNearbyElecStations(lat, lon, countryCode) {
   }
 
   // 2) Fallback mondial : OpenStreetMap (Overpass) — bornes de recharge publiques
-  const elements = await fetchOverpassNearby(lat, lon, '[amenity=charging_station]', 15000);
+  const elements = await fetchOverpassNearby(lat, lon, '[amenity=charging_station]', RADIUS_M);
   const parsed = [];
   for (const el of elements) {
     const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
     const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
     if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+    const dist = haversineKm(lat, lon, pLat, pLon);
+    if (dist > RADIUS_KM) continue;
     const tags = el.tags || {};
     const name = tags.name || tags.operator || tags.brand || "Borne publique";
     const fee = String(tags.fee || "").toLowerCase();
     const power = tags.capacity ? ` (${tags.capacity} pl.)` : "";
-    const chargeTag = tags["charge"] || tags["payment:fee"] || "";
+    const chargeTag = tags["charge"] || tags["payment:fee"] || tags["description"] || "";
     const priceInfo = fee === "no"
       ? { label: "Gratuit", num: 0 }
-      : (chargeTag ? parseElecTariffFromText(chargeTag) : { label: "Tarif borne", num: 998 });
-    const dist = haversineKm(lat, lon, pLat, pLon);
+      : (chargeTag ? parseElecTariffFromText(chargeTag) : { label: "Tarif borne (NC)", num: 999 });
     parsed.push({ name: name + power, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: priceInfo.label, sortPrice: priceInfo.num, dist });
   }
   parsed.sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
-  return parsed.slice(0, 2);
+  return parsed.slice(0, 2).map((item, idx) => ({
+    ...item,
+    badge: idx === 0 ? "Plus proche" : (item.sortPrice < 998 ? "Moins cher" : "Proche"),
+    badgeClass: idx === 0 ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"
+  }));
 }
 
 async function loadNearbyStations(forceRefresh = false) {
