@@ -165,7 +165,7 @@
             <div class="chart-box"><canvas id="consoChart"></canvas></div>
           </div>
           <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-            <h3 id="dashValueTitle" class="text-base font-bold text-slate-900 mb-4">📉 Décote & Valeur Résiduelle</h3>
+            <h3 id="dashValueTitle" class="text-base font-bold text-slate-900 mb-4">📉 Décote</h3>
             <div class="chart-box"><canvas id="valueChart"></canvas></div>
           </div>
         </div>
@@ -173,7 +173,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col">
             <div class="flex items-center justify-between gap-3 mb-4">
-              <h3 id="dashOilTitle" class="text-base font-bold text-slate-900">🛠️ Historique des vidanges et entretiens</h3>
+              <h3 id="dashOilTitle" class="text-base font-bold text-slate-900">🛠️ Historique des vidanges</h3>
               <span id="oilChangeCount" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700"></span>
             </div>
             <div class="chart-box overflow-y-auto overflow-x-auto pr-1">
@@ -193,7 +193,7 @@
 
           <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h3 id="dashGapTitle" class="text-base font-bold text-slate-900">📊 Évolution de l'écart Bénéfices − Coût</h3>
+              <h3 id="dashGapTitle" class="text-base font-bold text-slate-900">📊 Ecart Coût v/s Bénéfices</h3>
               <span id="dashboardBenefitBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700"></span>
             </div>
             <div class="chart-box"><canvas id="dashboardBenefitGapChart"></canvas></div>
@@ -209,7 +209,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h3 id="fuelChartTitle" class="text-base font-bold text-slate-900">📈 Historique Consommation</h3>
-              <p id="fuelChartSubtitle" class="text-xs text-slate-500">Analysez vos variations de consommation et du prix unitaire selon vos filtres.</p>
+              <!-- <p id="fuelChartSubtitle" class="text-xs text-slate-500">Analysez vos variations de consommation et du prix unitaire selon vos filtres.</p> -->
             </div>
             <div class="flex flex-wrap gap-2">
               <select id="fuelDetailPeriod" onchange="renderFuelDetailsTab()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-medium">
@@ -231,7 +231,7 @@
 
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 id="fuelHistoryTitle" class="text-base font-bold text-slate-900">📋 Historique</h3>
+            <h3 id="fuelHistoryTitle" class="text-base font-bold text-slate-900">📋 Historique des Pleins/Recharges</h3>
             <div class="flex flex-wrap gap-2 w-full sm:w-auto">
               <input type="text" id="fuelDetailSearch" placeholder="Recherche (date, km...)" oninput="renderFuelDetailsTable()"
                 class="flex-1 sm:w-64 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-blue-600" />
@@ -255,8 +255,8 @@
                 <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
                   <th class="py-3 px-3">Date</th>
                   <th class="py-3 px-3">Jours</th>
-                  <th class="py-3 px-3">Compteur / km</th>
-                  <th class="py-3 px-3">Distance (km)</th>
+                  <th class="py-3 px-3">Odomètre</th>
+                  <th class="py-3 px-3">Distance</th>
                   <th class="py-3 px-3">Quantité</th>
                   <th class="py-3 px-3">Prix/unité</th>
                   <th class="py-3 px-3">Montant</th>
@@ -282,7 +282,7 @@
             <div class="chart-box" style="height:290px;"><canvas id="expenseCategoryChart"></canvas></div>
           </div>
           <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-            <h3 id="expYearChartTitle" class="text-base font-bold text-slate-900 mb-4">📅 Évolution Annuelle des Dépenses</h3>
+            <h3 id="expYearChartTitle" class="text-base font-bold text-slate-900 mb-4">📅 Évolution des Dépenses</h3>
             <div class="chart-box" style="height:290px;"><canvas id="expenseMonthlyChart"></canvas></div>
           </div>
         </div>
@@ -1695,7 +1695,7 @@ function applyCurrencyAndUnitLabelsToDOM(v) {
   const expCatTitle = document.getElementById("expCatChartTitle");
   if (expCatTitle) expCatTitle.textContent = `🧩 Répartition par Catégorie (${sym})`;
   const expYearTitle = document.getElementById("expYearChartTitle");
-  if (expYearTitle) expYearTitle.textContent = `📅 Évolution Annuelle des Dépenses (${sym})`;
+  if (expYearTitle) expYearTitle.textContent = `📅 Évolution des Dépenses (${sym})`;
 
   const expHead = document.querySelector("#tab-expenses-details thead tr");
   if (expHead) {
@@ -1773,7 +1773,7 @@ function refreshAllViews() {
 
   document.getElementById("kpiGrid").innerHTML = `
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Valeur Actuelle Estimée</div>
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Valeur Estimée</div>
       <div class="text-2xl font-bold text-emerald-600">${fmtEur(m.currentValue, 2, v)}</div>
       <div class="text-xs text-slate-500 mt-1.5">Prix d'achat : <strong class="text-slate-700">${fmtEur(v.purchasePrice, 2, v)}</strong></div>
     </div>
@@ -1796,7 +1796,7 @@ function refreshAllViews() {
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span class="text-2xl font-bold text-indigo-600">${fmtNum(m.totalKmDriven, 0)}km</span>
         <span class="text-slate-300 font-bold">•</span>
-        <span class="text-2xl font-bold text-slate-900">ODO: ${fmtNum(m.currentOdometer, 0)} km</span>
+        <span class="text-2xl font-bold text-slate-900">Odo: ${fmtNum(m.currentOdometer, 0)} km</span>
       </div>
       <div class="text-xs text-slate-500 mt-1.5 leading-relaxed">${yearlyDistancesHtml}</div>
     </div>
@@ -2792,19 +2792,19 @@ function renderQuickAccess() {
   if (v.saleDate) { const maintenanceGrid = document.getElementById("quickMaintenanceGrid"); if (maintenanceGrid) maintenanceGrid.classList.add("hidden"); if (oilCard) oilCard.innerHTML = ""; if (inspectionCard) inspectionCard.innerHTML = ""; const market = document.getElementById("quickMarketValuationCard"); if (market) { market.innerHTML = ""; market.classList.add("hidden"); } } else { const maintenanceGrid = document.getElementById("quickMaintenanceGrid"); if (maintenanceGrid) maintenanceGrid.classList.remove("hidden"); const market = document.getElementById("quickMarketValuationCard"); if (market) market.classList.remove("hidden"); }
   if (oilCard && !v.saleDate) {
     const remaining = Math.max(0, m.targetOilChangeOdo - m.currentOdometer);
-    if (v.saleDate) { oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">Non Applicable</span></div>`; } else {
+    if (v.saleDate) { oilCard.innerHTML = `<div class="font-bold">🛢️ Vidange : <span class="text-amber-800">Non Applicable</span></div>`; } else {
     const sourceNote = m.hasOilChangeExpense
       ? `Dernière vidange à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong> (${fmtDate(m.lastOilChangeDateStr)})`
       : `Aucune dépense de vidange trouvée — base sur le 1er plein à <strong>${fmtNum(m.lastOilChangeOdo, 0)} km</strong>`;
     const yearLimitDate = new Date(m.lastOilChangeDateStr + "T12:00:00");
     yearLimitDate.setFullYear(yearLimitDate.getFullYear() + 1);
     const yearLimitStr = !isNaN(yearLimitDate.getTime()) ? fmtDate(yearLimitDate) : "—";
-    oilCard.innerHTML = `<div class="font-bold">🛢️ Prochaine vidange estimée : <span class="text-amber-800">${v.saleDate ? "Non Applicable" : (m.nextOilChangeDate instanceof Date && !isNaN(m.nextOilChangeDate) ? fmtDate(m.nextOilChangeDate) : "Date indisponible")}</span></div>
+    oilCard.innerHTML = `<div class="font-bold">🛢️ Vidange : <span class="text-amber-800">${v.saleDate ? "Non Applicable" : (m.nextOilChangeDate instanceof Date && !isNaN(m.nextOilChangeDate) ? fmtDate(m.nextOilChangeDate) : "Date indisponible")}</span></div>
     <p class="text-sm text-amber-900 mt-2">${sourceNote} • Seuil <strong>${fmtNum(m.targetOilChangeOdo, 0)} km</strong> (+15 000 km, reste <strong>${fmtNum(remaining, 0)} km</strong> à ~${fmtNum(m.kmPerWeek, 0)} km/sem) ou 1 an (${yearLimitStr})</p>`; }
   }
 
   if (inspectionCard && !v.saleDate) {
-    if (v.saleDate) { inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">Non Applicable</span></div>`; } else {
+    if (v.saleDate) { inspectionCard.innerHTML = `<div class="font-bold">🛡️ Contrôle technique : <span class="text-sky-900">Non Applicable</span></div>`; } else {
     const rawInsp = v.nextInspectionDate || "";
     const inspDt = rawInsp ? new Date(rawInsp + "T12:00:00") : null;
     const isValidInsp = inspDt && !isNaN(inspDt.getTime());
@@ -2817,10 +2817,10 @@ function renderQuickAccess() {
         : diffDays === 0
           ? "Prévu aujourd'hui"
           : `Dans ${diffDays} jour(s)`;
-      inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">${fmtDate(inspDt)}</span></div>
+      inspectionCard.innerHTML = `<div class="font-bold">🛡️ Contrôle technique : <span class="text-sky-900">${fmtDate(inspDt)}</span></div>
       <p class="text-sm text-sky-950 mt-2">${statusText}</p>`;
     } else {
-      inspectionCard.innerHTML = `<div class="font-bold">🛡️ Prochain contrôle technique : <span class="text-sky-900">Non renseignée</span></div>
+      inspectionCard.innerHTML = `<div class="font-bold">🛡️ Contrôle technique : <span class="text-sky-900">Non renseignée</span></div>
       <p class="text-sm text-sky-900 mt-2">Ajoutez la date du prochain contrôle technique dans la fiche du véhicule (onglet <strong>Véhicules</strong>).</p>`;
     } }
   }
@@ -3036,7 +3036,7 @@ function renderQuickMarketValuation(v, m) {
     <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
       <div>
         <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="text-base font-bold text-indigo-950">🏷️ Cote Marché & Opportunité de Vente</h3>
+          <h3 class="text-base font-bold text-indigo-950">🏷️ Cote Marché</h3>
           <label class="text-xs text-slate-600 flex items-center gap-2">Pays de recherche
             <select class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" onchange="setMarketSearchCountry(this.value)">
               ${[["FR","France"],["GB","Royaume-Uni"],["DE","Allemagne"],["NL","Pays-Bas"],["ES","Espagne"],["IT","Italie"],["MU","Maurice"],["CH","Suisse"],["BE","Belgique"],["LU","Luxembourg"],["CA","Canada"],["US","États-Unis"],["IN","Inde"]].map(([code,name]) => `<option value="${code}" ${countryInfo.code===code?"selected":""}>${name}</option>`).join("")}
@@ -3045,28 +3045,28 @@ function renderQuickMarketValuation(v, m) {
           <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${est.vehicleYear} • ${fmtNum(est.odo, 0)} km</span>
         </div>
         <p class="text-xs text-slate-500 mt-1">Modèle : <strong>${escapeHtml(est.titleBase)}</strong> (${escapeHtml(est.fuelLabel)})</p>
-        <p class="text-[11px] text-slate-500 mt-1">Critères de comparaison : année ${yearMin}–${yearMax}, kilométrage ${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km (± 10 000 km).</p>
+        <p class="text-[11px] text-slate-500 mt-1">Critères : année ${yearMin}–${yearMax}, kilométrage ${fmtNum(kmMin,0)}–${fmtNum(kmMax,0)} km (± 10 000 km).</p>
       </div>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
       <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 shadow-sm">
-        <div class="text-[11px] font-bold uppercase text-amber-800">Fourchette Basse</div>
+        <div class="text-[11px] font-bold uppercase text-amber-800">Prix Basse</div>
         <div class="text-lg font-bold text-amber-950 mt-0.5">${fmtEur(est.lowPrice, 0, v)}</div>
-        <div class="text-[11px] text-amber-800 mt-0.5">Estimation indicative</div>
-        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${escapeHtml(linkFor(est.comps[0].source))}" target="_blank" rel="noopener noreferrer">Source : ${escapeHtml(est.comps[0].source)} ↗</a>
+       <!--   <div class="text-[11px] text-amber-800 mt-0.5">Estimation indicative</div> -->
+        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${escapeHtml(linkFor(est.comps[0].source))}" target="_blank" rel="noopener noreferrer">${escapeHtml(est.comps[0].source)}</a>
       </div>
       <div class="p-3.5 rounded-xl bg-emerald-100 border border-emerald-300 shadow-sm">
-        <div class="text-[11px] font-bold uppercase text-emerald-700">Prix Moyen Estimé</div>
+        <div class="text-[11px] font-bold uppercase text-emerald-700">Prix Moyen</div>
         <div class="text-xl font-extrabold text-emerald-700 mt-0.5">${fmtEur(est.midPrice, 0, v)}</div>
-        <div class="text-[11px] text-emerald-800 mt-0.5">Estimation indicative</div>
-        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${escapeHtml(linkFor(est.comps[1].source))}" target="_blank" rel="noopener noreferrer">Source : ${escapeHtml(est.comps[1].source)} ↗</a>
+        <!-- <div class="text-[11px] text-emerald-800 mt-0.5">Estimation indicative</div> -->
+        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${escapeHtml(linkFor(est.comps[1].source))}" target="_blank" rel="noopener noreferrer">${escapeHtml(est.comps[1].source)}</a>
       </div>
       <div class="p-3.5 rounded-xl bg-sky-100 border border-sky-300 shadow-sm">
-        <div class="text-[11px] font-bold uppercase text-sky-800">Fourchette Haute</div>
+        <div class="text-[11px] font-bold uppercase text-sky-800">Prix Haute</div>
         <div class="text-lg font-bold text-blue-800 mt-0.5">${fmtEur(est.highPrice, 0, v)}</div>
-        <div class="text-[11px] text-blue-700 mt-0.5">Estimation indicative</div>
-        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${escapeHtml(linkFor(est.comps[2].source))}" target="_blank" rel="noopener noreferrer">Source : ${escapeHtml(est.comps[2].source)} ↗</a>
+         <!-- <div class="text-[11px] text-blue-700 mt-0.5">Estimation indicative</div> -->
+        <a class="inline-block text-[11px] font-semibold text-blue-700 underline mt-1" href="${escapeHtml(linkFor(est.comps[2].source))}" target="_blank" rel="noopener noreferrer">${escapeHtml(est.comps[2].source)}</a>
       </div>
     </div>
 
