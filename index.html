@@ -2549,58 +2549,96 @@ function getUserPositionAsync() {
   });
 }
 
-async function fetchNearbyFuelStations(lat, lon, v) {
-  const fInfo = detectFuelFieldForVehicle(v);
-  const where = `within_distance(geom, geom'POINT(${lon} ${lat})', 15km)`;
-  const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error("API carburants indisponible");
-  const data = await resp.json();
-  const records = Array.isArray(data?.results) ? data.results : [];
+async function reverseGeocodeCountryCode(lat, lon) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=3`;
+    const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const cc = data?.address?.country_code;
+    return cc ? String(cc).toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
 
-  const parsed = [];
-  for (const r of records) {
-    const pLat = r?.geom?.lat;
-    const pLon = r?.geom?.lon;
-    if (typeof pLat !== "number" || typeof pLon !== "number") continue;
-    let rawPrice = r[fInfo.priceKey];
-    let usedLabel = fInfo.label;
-    if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) {
-      rawPrice = r[fInfo.fallbackKey];
-      usedLabel = "E10";
+async function fetchOverpassNearby(lat, lon, queryFilter, radiusMeters = 15000) {
+  const query = `[out:json][timeout:12];(node${queryFilter}(around:${radiusMeters},${lat},${lon});way${queryFilter}(around:${radiusMeters},${lat},${lon}););out center 40;`;
+  const resp = await fetch("https://overpass-api.de/api/interpreter", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body: "data=" + encodeURIComponent(query)
+  });
+  if (!resp.ok) throw new Error("Overpass API indisponible");
+  const data = await resp.json();
+  return Array.isArray(data?.elements) ? data.elements : [];
+}
+
+async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
+  // 1) En France : API officielle avec prix exacts en €/L
+  if (countryCode === "FR") {
+    const fInfo = detectFuelFieldForVehicle(v);
+    const where = `within_distance(geom, geom'POINT(${lon} ${lat})', 15km)`;
+    const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("API carburants FR indisponible");
+    const data = await resp.json();
+    const records = Array.isArray(data?.results) ? data.results : [];
+
+    const parsed = [];
+    for (const r of records) {
+      const pLat = r?.geom?.lat;
+      const pLon = r?.geom?.lon;
+      if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+      let rawPrice = r[fInfo.priceKey];
+      let usedLabel = fInfo.label;
+      if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) {
+        rawPrice = r[fInfo.fallbackKey];
+        usedLabel = "E10";
+      }
+      const priceNum = Number(rawPrice);
+      if (!Number.isFinite(priceNum) || priceNum <= 0) continue;
+      const dist = haversineKm(lat, lon, pLat, pLon);
+      const label = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
+      parsed.push({ name: label, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
     }
-    const priceNum = Number(rawPrice);
-    if (!Number.isFinite(priceNum) || priceNum <= 0) continue;
-    const dist = haversineKm(lat, lon, pLat, pLon);
-    const label = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-    parsed.push({ name: label, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
+    parsed.sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
+    return parsed.slice(0, 2);
   }
 
-  parsed.sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
+  // 2) Partout ailleurs dans le monde : OpenStreetMap (Overpass)
+  const elements = await fetchOverpassNearby(lat, lon, '[amenity=fuel]', 15000);
+  const parsed = [];
+  for (const el of elements) {
+    const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
+    const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
+    if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+    const tags = el.tags || {};
+    const name = tags.name || tags.brand || tags.operator || "Station-service";
+    const dist = haversineKm(lat, lon, pLat, pLon);
+    parsed.push({ name, price: "Prix local (OSM)", dist, priceNum: 999 });
+  }
+  parsed.sort((a, b) => a.dist - b.dist);
   return parsed.slice(0, 2);
 }
 
 async function fetchNearbyElecStations(lat, lon) {
-  const where = `within_distance(coordonneesxy, geom'POINT(${lon} ${lat})', 15km)`;
-  const url = `https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/osm-france-charging-station/records?where=${encodeURIComponent(where)}&limit=40`;
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error("API bornes indisponible");
-  const data = await resp.json();
-  const records = Array.isArray(data?.results) ? data.results : [];
-
+  // Mondial : OpenStreetMap (Overpass) — bornes de recharge publiques
+  const elements = await fetchOverpassNearby(lat, lon, '[amenity=charging_station]', 15000);
   const parsed = [];
-  for (const r of records) {
-    const pLat = r?.coordonneesxy?.lat;
-    const pLon = r?.coordonneesxy?.lon;
+  for (const el of elements) {
+    const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
+    const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
     if (typeof pLat !== "number" || typeof pLon !== "number") continue;
-    const dist = haversineKm(lat, lon, pLat, pLon);
-    const name = r.name || r.operator || r.brand || "Borne publique";
-    const fee = String(r.fee || "").toLowerCase();
+    const tags = el.tags || {};
+    const name = tags.name || tags.operator || tags.brand || "Borne publique";
+    const fee = String(tags.fee || "").toLowerCase();
+    const power = tags.capacity ? ` (${tags.capacity} pl.)` : "";
     const price = fee === "no" ? "Gratuit" : "Sans abo (tarif borne)";
     const sortPrice = fee === "no" ? 0 : 1;
-    parsed.push({ name, price, sortPrice, dist });
+    const dist = haversineKm(lat, lon, pLat, pLon);
+    parsed.push({ name: name + power, price, sortPrice, dist });
   }
-
   parsed.sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
   return parsed.slice(0, 2);
 }
@@ -2620,8 +2658,9 @@ async function loadNearbyStations(forceRefresh = false) {
 
   try {
     const pos = await getUserPositionAsync();
+    const countryCode = await reverseGeocodeCountryCode(pos.lat, pos.lon);
     const [fuelRes, elecRes] = await Promise.allSettled([
-      fetchNearbyFuelStations(pos.lat, pos.lon, v),
+      fetchNearbyFuelStations(pos.lat, pos.lon, v, countryCode),
       fetchNearbyElecStations(pos.lat, pos.lon)
     ]);
     const fuelItems = fuelRes.status === "fulfilled" ? fuelRes.value : [];
