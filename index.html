@@ -2372,6 +2372,19 @@ function renderFuelDetailsTab() {
       <div class="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-100">
         3 derniers mois : <strong class="text-amber-600">${fmtEur(trendPrice3M, 2, v)}/${unit}</strong>
       </div>
+      <div id="nearbyEnergyPricesBox" class="mt-2.5 pt-2 border-t border-slate-100 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">⛽ Moins chers à proximité</span>
+          <button type="button" onclick="loadNearbyStations(true)" class="text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer">📍 Actualiser</button>
+        </div>
+        <div id="nearbyFuelLines" class="space-y-1 text-[11px] text-slate-600">
+          <div class="text-slate-400 italic">Chargement des stations carburant…</div>
+        </div>
+        <div class="pt-1 border-t border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">⚡ Électricité (sans abo) à proximité</div>
+        <div id="nearbyElecLines" class="space-y-1 text-[11px] text-slate-600">
+          <div class="text-slate-400 italic">Chargement des bornes électriques…</div>
+        </div>
+      </div>
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Coût Moyen aux 100 km</div>
@@ -2462,6 +2475,162 @@ function renderFuelDetailsTab() {
   });
 
   renderFuelDetailsTable();
+  loadNearbyStations(false);
+}
+
+let nearbyStationsCache = { key: null, ts: 0, fuel: [], elec: [] };
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function detectFuelFieldForVehicle(v) {
+  const ft = String(v?.fuelType || "").toLowerCase();
+  if (ft.includes("gazole") || ft.includes("diesel")) return { label: "Gazole", priceKey: "gazole_prix", name: "Gazole" };
+  if (ft.includes("e85") || ft.includes("éthanol") || ft.includes("ethanol")) return { label: "E85", priceKey: "e85_prix", name: "E85" };
+  if (ft.includes("gpl")) return { label: "GPLc", priceKey: "gplc_prix", name: "GPLc" };
+  if (ft.includes("sp95") && !ft.includes("e10")) return { label: "SP95", priceKey: "sp95_prix", name: "SP95" };
+  if (ft.includes("e10")) return { label: "SP95-E10", priceKey: "e10_prix", name: "E10" };
+  // Par défaut (Hybride Essence / Essence) : SP98 en priorité, sinon E10
+  return { label: "SP98", priceKey: "sp98_prix", fallbackKey: "e10_prix", name: "SP98" };
+}
+
+function renderNearbyLinesInDOM(fuelItems, elecItems, errorMsg = "") {
+  const fuelBox = document.getElementById("nearbyFuelLines");
+  const elecBox = document.getElementById("nearbyElecLines");
+  if (!fuelBox || !elecBox) return;
+
+  if (errorMsg) {
+    fuelBox.innerHTML = `<div class="text-rose-500 text-[11px]">${escapeHtml(errorMsg)}</div>`;
+    elecBox.innerHTML = `<div class="text-rose-500 text-[11px]">${escapeHtml(errorMsg)}</div>`;
+    return;
+  }
+
+  fuelBox.innerHTML = fuelItems.length
+    ? fuelItems.map(item => `
+        <div class="flex items-center justify-between gap-2 bg-amber-50/70 rounded-md px-2 py-1">
+          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">⛽ ${escapeHtml(item.name)}</span>
+          <span class="whitespace-nowrap tabular-nums text-right">
+            <strong class="text-amber-700">${escapeHtml(item.price)}</strong>
+            <span class="text-slate-500">• ${item.dist.toFixed(1)} km</span>
+          </span>
+        </div>`).join("")
+    : `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 15 km.</div>`;
+
+  elecBox.innerHTML = elecItems.length
+    ? elecItems.map(item => `
+        <div class="flex items-center justify-between gap-2 bg-sky-50/80 rounded-md px-2 py-1">
+          <span class="truncate font-medium text-slate-700" title="${escapeHtml(item.name)}">⚡ ${escapeHtml(item.name)}</span>
+          <span class="whitespace-nowrap tabular-nums text-right">
+            <strong class="text-sky-700">${escapeHtml(item.price)}</strong>
+            <span class="text-slate-500">• ${item.dist.toFixed(1)} km</span>
+          </span>
+        </div>`).join("")
+    : `<div class="text-slate-400 italic">Aucune borne trouvée dans un rayon de 15 km.</div>`;
+}
+
+function getUserPositionAsync() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Géolocalisation non supportée."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      err => reject(err),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+    );
+  });
+}
+
+async function fetchNearbyFuelStations(lat, lon, v) {
+  const fInfo = detectFuelFieldForVehicle(v);
+  const where = `within_distance(geom, geom'POINT(${lon} ${lat})', 15km)`;
+  const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error("API carburants indisponible");
+  const data = await resp.json();
+  const records = Array.isArray(data?.results) ? data.results : [];
+
+  const parsed = [];
+  for (const r of records) {
+    const pLat = r?.geom?.lat;
+    const pLon = r?.geom?.lon;
+    if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+    let rawPrice = r[fInfo.priceKey];
+    let usedLabel = fInfo.label;
+    if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) {
+      rawPrice = r[fInfo.fallbackKey];
+      usedLabel = "E10";
+    }
+    const priceNum = Number(rawPrice);
+    if (!Number.isFinite(priceNum) || priceNum <= 0) continue;
+    const dist = haversineKm(lat, lon, pLat, pLon);
+    const label = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
+    parsed.push({ name: label, priceNum, price: `${priceNum.toFixed(3)} €/L (${usedLabel})`, dist });
+  }
+
+  parsed.sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
+  return parsed.slice(0, 2);
+}
+
+async function fetchNearbyElecStations(lat, lon) {
+  const where = `within_distance(coordonneesxy, geom'POINT(${lon} ${lat})', 15km)`;
+  const url = `https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/osm-france-charging-station/records?where=${encodeURIComponent(where)}&limit=40`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error("API bornes indisponible");
+  const data = await resp.json();
+  const records = Array.isArray(data?.results) ? data.results : [];
+
+  const parsed = [];
+  for (const r of records) {
+    const pLat = r?.coordonneesxy?.lat;
+    const pLon = r?.coordonneesxy?.lon;
+    if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+    const dist = haversineKm(lat, lon, pLat, pLon);
+    const name = r.name || r.operator || r.brand || "Borne publique";
+    const fee = String(r.fee || "").toLowerCase();
+    const price = fee === "no" ? "Gratuit" : "Sans abo (tarif borne)";
+    const sortPrice = fee === "no" ? 0 : 1;
+    parsed.push({ name, price, sortPrice, dist });
+  }
+
+  parsed.sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
+  return parsed.slice(0, 2);
+}
+
+async function loadNearbyStations(forceRefresh = false) {
+  const v = getActiveVehicle();
+  const fuelBox = document.getElementById("nearbyFuelLines");
+  const elecBox = document.getElementById("nearbyElecLines");
+  if (!v || !fuelBox || !elecBox) return;
+
+  const now = Date.now();
+  const cacheKey = `${v.id}_${v.fuelType || ""}`;
+  if (!forceRefresh && nearbyStationsCache.key === cacheKey && (now - nearbyStationsCache.ts) < 600000) {
+    renderNearbyLinesInDOM(nearbyStationsCache.fuel, nearbyStationsCache.elec);
+    return;
+  }
+
+  try {
+    const pos = await getUserPositionAsync();
+    const [fuelRes, elecRes] = await Promise.allSettled([
+      fetchNearbyFuelStations(pos.lat, pos.lon, v),
+      fetchNearbyElecStations(pos.lat, pos.lon)
+    ]);
+    const fuelItems = fuelRes.status === "fulfilled" ? fuelRes.value : [];
+    const elecItems = elecRes.status === "fulfilled" ? elecRes.value : [];
+    nearbyStationsCache = { key: cacheKey, ts: now, fuel: fuelItems, elec: elecItems };
+    renderNearbyLinesInDOM(fuelItems, elecItems);
+  } catch (err) {
+    renderNearbyLinesInDOM([], [], "Activez la géolocalisation pour afficher les stations proches.");
+  }
 }
 
 function renderFuelDetailsTable() {
@@ -3435,6 +3604,22 @@ function renderBenefitsTab() {
     : "bg-gradient-to-r from-rose-50 to-amber-50 border-rose-200 text-rose-900";
   const balanceValueColor = isPositive ? "text-emerald-600" : "text-rose-600";
 
+  const BENEFIT_CATEGORY_PALETTE = ["#bbf7d0", "#bfdbfe", "#fde68a", "#ddd6fe", "#fbcfe8", "#a5f3fc", "#fed7aa", "#d9f99d", "#fecaca", "#cbd5e1"];
+  const benefitTotalsByCat = {};
+  list.forEach(x => {
+    const isSale = (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === x.date && Math.abs(Number(e.cost || 0) - Number(x.amount || 0)) < 0.01);
+    const cat = x.category || (isSale ? 'Vente' : 'Divers');
+    benefitTotalsByCat[cat] = (benefitTotalsByCat[cat] || 0) + Number(x.amount || 0);
+  });
+  const sortedBenefitCats = Object.entries(benefitTotalsByCat).sort((a, b) => b[1] - a[1]);
+  const benefitCategoryColors = sortedBenefitCats.reduce((map, entry, i) => {
+    map[entry[0]] = BENEFIT_CATEGORY_PALETTE[i % BENEFIT_CATEGORY_PALETTE.length];
+    return map;
+  }, {});
+  const categoryBreakdownHtml = sortedBenefitCats.length
+    ? sortedBenefitCats.map(([cat, amt]) => `<span class="inline-flex rounded-lg px-2.5 py-1 text-slate-800" style="background:${benefitCategoryColors[cat] || '#e2e8f0'}">${escapeHtml(cat)}: <strong class="ml-1">${fmtEur(amt, 2, v)}</strong></span>`).join(' ')
+    : '<span class="text-slate-400">Aucune catégorie</span>';
+
   document.getElementById('benefitKpis').innerHTML = `
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col justify-between">
       <div>
@@ -3443,6 +3628,10 @@ function renderBenefitsTab() {
           <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">${list.length} entrée(s)</span>
         </div>
         <div class="mt-2 text-xs flex flex-wrap gap-1.5">${yearly}</div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Par catégorie</div>
+          <div class="text-xs flex flex-wrap gap-1.5">${categoryBreakdownHtml}</div>
+        </div>
       </div>
       <div class="mt-4 p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between">
         <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Cumul des bénéfices</span>
@@ -3497,19 +3686,7 @@ function renderBenefitsTab() {
     </div>
   `;
 
-  const BENEFIT_CATEGORY_PALETTE = ["#bbf7d0", "#bfdbfe", "#fde68a", "#ddd6fe", "#fbcfe8", "#a5f3fc", "#fed7aa", "#d9f99d", "#fecaca", "#cbd5e1"];
-  const benefitTotalsByCat = {};
-  list.forEach(x => {
-    const isSale = (v.expenses || []).some(e => String(e.category || categorizeExpense(e.info)).toLowerCase() === 'vente' && e.date === x.date && Math.abs(Number(e.cost || 0) - Number(x.amount || 0)) < 0.01);
-    const cat = x.category || (isSale ? 'Vente' : 'Divers');
-    benefitTotalsByCat[cat] = (benefitTotalsByCat[cat] || 0) + Number(x.amount || 0);
-  });
-  const benefitCategoryColors = Object.entries(benefitTotalsByCat)
-    .sort((a, b) => b[1] - a[1])
-    .reduce((map, entry, i) => {
-      map[entry[0]] = BENEFIT_CATEGORY_PALETTE[i % BENEFIT_CATEGORY_PALETTE.length];
-      return map;
-    }, {});
+
 
   document.getElementById('benefitTableBody').innerHTML = list.length ? [...list].sort((a, b) => b.date.localeCompare(a.date)).map((x) => {
     const originalIndex = v.benefits.indexOf(x);
