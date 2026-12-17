@@ -160,15 +160,6 @@
             <h3 class="text-sm font-bold text-slate-900">⛽ A proximité</h3>
             <button type="button" onclick="loadNearbyStations(true)" class="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">📍 Actualiser</button>
           </div>
-          <div id="nearbyProgressContainer" class="hidden mb-3">
-            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1">
-              <span id="nearbyProgressText">Recherche en cours…</span>
-              <span id="nearbyProgressPercent" class="tabular-nums font-semibold text-blue-600">0%</span>
-            </div>
-            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-              <div id="nearbyProgressBar" class="bg-blue-600 h-1.5 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-            </div>
-          </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
@@ -1240,9 +1231,9 @@ function updateReadOnlyUIState() {
   if (banner) {
     if (guest) {
       banner.classList.remove("hidden");
-      banner.innerHTML = `<span>👁️ <strong>Mode démo (visu uniquement)</strong> : consultez Démo. Connectez-vous avec Google pour créer votre véhicule.</span>
+      banner.innerHTML = `
         <button type="button" onclick="openVehicleModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
-          Se connecter & créer un véhicule
+          Se connecter
         </button>`;
     } else if (activeVeh && activeVeh.isDemo === true) {
       banner.classList.remove("hidden");
@@ -2803,13 +2794,16 @@ async function fetchNearbyElecStations(lat, lon, countryCode) {
           parsed.push({ name: name + power, address: r.adresse_station || name, lat: pLat, lon: pLon, price: priceInfo.label, sortPrice: priceInfo.num, dist });
         }
         if (parsed.length > 0) {
-          const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.sortPrice - b.sortPrice);
-          const withPrice = parsed.filter(p => p.sortPrice < 998);
-          const byPrice = (withPrice.length ? withPrice : parsed).sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
-          return [
-            { ...byDist[0], badge: "Plus proche", badgeClass: "bg-blue-100 text-blue-800" },
-            { ...byPrice[0], badge: "Moins cher", badgeClass: "bg-emerald-100 text-emerald-800" }
-          ];
+          const freeStations = parsed.filter(p => p.sortPrice === 0).sort((a, b) => a.dist - b.dist);
+          const paidStations = parsed.filter(p => p.sortPrice > 0).sort((a, b) => a.dist - b.dist || a.sortPrice - b.sortPrice);
+          const res = [];
+          if (freeStations.length > 0) {
+            res.push({ ...freeStations[0], badge: "Plus proche gratuit", badgeClass: "bg-emerald-100 text-emerald-800" });
+          }
+          if (paidStations.length > 0) {
+            res.push({ ...paidStations[0], badge: "Plus proche payant", badgeClass: "bg-blue-100 text-blue-800" });
+          }
+          return res;
         }
       }
     } catch (e) {
@@ -2836,12 +2830,16 @@ async function fetchNearbyElecStations(lat, lon, countryCode) {
       : (chargeTag ? parseElecTariffFromText(chargeTag) : { label: "Tarif borne (NC)", num: 999 });
     parsed.push({ name: name + power, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: priceInfo.label, sortPrice: priceInfo.num, dist });
   }
-  parsed.sort((a, b) => a.sortPrice - b.sortPrice || a.dist - b.dist);
-  return parsed.slice(0, 2).map((item, idx) => ({
-    ...item,
-    badge: idx === 0 ? "Plus proche" : "Moins cher",
-    badgeClass: idx === 0 ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"
-  }));
+  const freeStations = parsed.filter(p => p.sortPrice === 0).sort((a, b) => a.dist - b.dist);
+  const paidStations = parsed.filter(p => p.sortPrice > 0).sort((a, b) => a.dist - b.dist || a.sortPrice - b.sortPrice);
+  const res = [];
+  if (freeStations.length > 0) {
+    res.push({ ...freeStations[0], badge: "Plus proche gratuit", badgeClass: "bg-emerald-100 text-emerald-800" });
+  }
+  if (paidStations.length > 0) {
+    res.push({ ...paidStations[0], badge: "Plus proche payant", badgeClass: "bg-blue-100 text-blue-800" });
+  }
+  return res;
 }
 
 function setNearbyProgress(percent, text, visible = true) {
@@ -2981,7 +2979,7 @@ async function loadNearbyStations(forceRefresh = false) {
     // Même base de bornes pour "avec abo" (badge/couleur distincts) en attendant une grille tarifaire abonnement dédiée
     const elecSubItems = elecItems.map(item => ({
       ...item,
-      badgeClass: item.badge === "Moins cher" ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800"
+      badgeClass: item.badge === "Plus proche gratuit" ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800"
     }));
     nearbyStationsCache = { key: cacheKey, ts: now, fuel: fuelItems, elec: elecItems, elecSub: elecSubItems };
 
