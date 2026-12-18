@@ -200,11 +200,11 @@
             <button id="quickBtnBenefit" onclick="openBenefitModal()" class="p-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-bold shadow cursor-pointer">💶 + Bénéfice</button>
           </div>
         </div>
-        <div id="quickVehicleCard" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200"></div>
         <div id="quickMaintenanceGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div id="quickOilCard" class="bg-amber-100 rounded-2xl p-5 shadow-xs border border-amber-300"></div>
           <div id="quickInspectionCard" class="bg-sky-100 rounded-2xl p-5 shadow-xs border border-sky-300"></div>
         </div>
+        <div id="quickVehicleCard" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200"></div>
         <div id="quickMarketValuationCard" class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200"></div>
       </section>
 
@@ -2407,25 +2407,29 @@ function renderFuelDetailsTab() {
     { key: "summer", name: `Été (${fmtDate(curBounds.summer)})`, emoji: "☀️" },
     { key: "autumn", name: `Automne (${fmtDate(curBounds.autumn)})`, emoji: "🍂" }
   ];
-  const seasonsLinesHtml = seasons.map(se => {
+  const seasonStats = seasons.map(se => {
     const logs = m.calculationFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && getSeasonKeyForDateStr(x.date) === se.key);
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
-    // €/km saisonnier pondéré : total carburant / total kilomètres.
-    const validPriceKmLogs = logs.filter(x => Number(x.dist) > 0 && Number(x.cost) > 0);
-    const totalSeasonCost = validPriceKmLogs.reduce((a, x) => a + Number(x.cost || 0), 0);
-    const totalSeasonDistance = validPriceKmLogs.reduce((a, x) => a + Number(x.dist || 0), 0);
-    const avgPricePerKm = totalSeasonDistance > 0 ? totalSeasonCost / totalSeasonDistance : null;
-    const priceKmText = avgPricePerKm === null ? "—" : `${fmtNum(avgPricePerKm, 2)}${sym}/km`;
-    const valText = avg === null ? "—" : `${fmtNum(avg, 2)}${consoUnit}`;
-    const current = se.key === currentSeasonKey;
     const matchName = se.name.match(/^([^(]+)\(([^)]+)\)$/);
-    const seasonLabel = matchName ? matchName[1].trim() : se.name;
-    const seasonDate = matchName ? matchName[2].trim() : "";
-    return `<div class="grid grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-x-1.5 text-[10px] tabular-nums ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-2 py-1.5" : "text-slate-600 px-1.5 py-1"}">
+    return { ...se, logs, avg, seasonLabel: matchName ? matchName[1].trim() : se.name, seasonDate: matchName ? matchName[2].trim() : "" };
+  });
+  const rankedSeasonValues = seasonStats.filter(x => x.avg !== null).map(x => x.avg).sort((a, b) => a - b);
+  const pastelForSeason = (avg) => {
+    if (avg === null || !rankedSeasonValues.length) return "bg-slate-100 text-slate-700";
+    const rank = rankedSeasonValues.indexOf(avg);
+    const count = rankedSeasonValues.length;
+    if (count === 1 || rank === count - 1) return "bg-rose-100 text-rose-800"; // consommation la plus élevée
+    if (rank === 0) return "bg-emerald-100 text-emerald-800"; // consommation la plus faible
+    return rank === 1 ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-900";
+  };
+  const seasonsLinesHtml = seasonStats.map(se => {
+    const current = se.key === currentSeasonKey;
+    const valText = se.avg === null ? "—" : `${fmtNum(se.avg, 2)}${consoUnit}`;
+    const valueColor = pastelForSeason(se.avg);
+    return `<div class="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2 text-[10px] tabular-nums ${current ? "bg-blue-50 ring-1 ring-blue-200 rounded-md px-2 py-1.5" : "px-1.5 py-1"}">
       <span class="text-center">${se.emoji}</span>
-      <span class="min-w-0 whitespace-nowrap"><strong class="font-semibold">${seasonLabel}</strong> <span class="text-slate-400">(${seasonDate})</span></span>
-      <span class="text-amber-700 font-semibold whitespace-nowrap">(${priceKmText})</span>
-      <strong class="text-slate-800 text-right whitespace-nowrap">${valText} (${logs.length})</strong>
+      <span class="min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"><strong class="font-semibold text-slate-700">${se.seasonLabel}</strong><span class="text-slate-400 text-right whitespace-nowrap">${se.seasonDate}</span></span>
+      <strong class="rounded-md px-2 py-1 text-right whitespace-nowrap ${valueColor}">${valText} (${se.logs.length})</strong>
     </div>`;
   }).join("");
 
@@ -2835,11 +2839,16 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     if (dist > RADIUS_KM) return;
     const key = coordKey(item);
     if (knownCoords.has(key)) {
-      // Si la source officielle et OSM décrivent la même station, conserver
-      // le prix officiel et enrichir son nom avec les informations OSM.
       const existing = parsed.find(x => coordKey(x) === key);
-      if (existing && (!existing.name || existing.name === existing.address || existing.name === "Station-service") && item.name) {
-        existing.name = item.name;
+      if (existing) {
+        if ((!existing.name || existing.name === existing.address || existing.name === "Station-service") && item.name) existing.name = item.name;
+        if ((!existing.address || existing.address === existing.name) && item.address) existing.address = item.address;
+        if (item.isLeclerc) existing.isLeclerc = true;
+        if ((!Number.isFinite(existing.priceNum) || existing.priceNum >= 900) && Number.isFinite(item.priceNum) && item.priceNum < 900) {
+          existing.priceNum = item.priceNum;
+          existing.price = item.price;
+          existing.majDate = item.majDate || existing.majDate;
+        }
       }
       return;
     }
@@ -2847,95 +2856,93 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     parsed.push({ ...item, dist });
   };
 
-  // 1) En France : données officielles des prix, jusqu'à 10 km.
-  // Une station sans prix pour le carburant choisi reste affichable : son prix
-  // sera indiqué comme non disponible au lieu de l'exclure de la recherche.
+  // 1) Base officielle française : on conserve aussi les stations sans prix connu.
   if (countryCode === "FR") {
     try {
       const fInfo = detectFuelFieldForVehicle(v);
       const where = `within_distance(geom, geom'POINT(${lon} ${lat})', ${RADIUS_KM}km)`;
-      const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=200`;
+      const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
       const resp = await fetch(url);
-      if (resp.ok) {
-        const data = await resp.json();
-        const records = Array.isArray(data?.results) ? data.results : [];
-        for (const r of records) {
-          const pLat = r?.geom?.lat;
-          const pLon = r?.geom?.lon;
-          if (typeof pLat !== "number" || typeof pLon !== "number") continue;
-          let rawPrice = r[fInfo.priceKey];
-          let usedLabel = fInfo.label;
-          if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) {
-            rawPrice = r[fInfo.fallbackKey];
-            usedLabel = "E10";
-          }
-          const parsedPrice = Number(rawPrice);
-          const hasPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0;
-          const priceNum = hasPrice ? parsedPrice : 999;
-          const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-          const label = (r.enseigne || r.marque || r.nom || r.ville || address);
-          const rawMaj = r[usedLabel === "E10" ? "e10_maj" : (fInfo.priceKey.replace("_prix", "_maj"))] || r.e10_maj || r.sp95_maj || r.sp98_maj || r.gazole_maj || "";
-          let majDate = "";
-          if (rawMaj) {
-            const dt = new Date(rawMaj);
-            if (!Number.isNaN(dt.getTime())) {
-              majDate = `${String(dt.getDate()).padStart(2, "0")}.${String(dt.getMonth() + 1).padStart(2, "0")}.${dt.getFullYear()}`;
-            }
-          }
-          addStation({
-            name: label, address, lat: pLat, lon: pLon, priceNum,
-            price: hasPrice ? `${priceNum.toFixed(3)} €/L` : "Prix N/D", majDate
-          });
+      if (!resp.ok) throw new Error(`API officielle HTTP ${resp.status}`);
+      const data = await resp.json();
+      for (const r of (Array.isArray(data?.results) ? data.results : [])) {
+        const pLat = Number(r?.geom?.lat), pLon = Number(r?.geom?.lon);
+        if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) continue;
+        let rawPrice = r[fInfo.priceKey];
+        let usedLabel = fInfo.label;
+        if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) {
+          rawPrice = r[fInfo.fallbackKey];
+          usedLabel = "E10";
         }
-      } else {
-        console.warn("API officielle des carburants indisponible");
+        const parsedPrice = Number(rawPrice);
+        const hasPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0;
+        const priceNum = hasPrice ? parsedPrice : 999;
+        const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
+        const label = r.enseigne || r.marque || r.nom || r.ville || address;
+        const rawMaj = r[usedLabel === "E10" ? "e10_maj" : (fInfo.priceKey.replace("_prix", "_maj"))] || r.e10_maj || r.sp95_maj || r.sp98_maj || r.gazole_maj || "";
+        let majDate = "";
+        if (rawMaj) {
+          const dt = new Date(rawMaj);
+          if (!Number.isNaN(dt.getTime())) majDate = `${String(dt.getDate()).padStart(2, "0")}.${String(dt.getMonth() + 1).padStart(2, "0")}.${dt.getFullYear()}`;
+        }
+        addStation({ name: label, address, lat: pLat, lon: pLon, priceNum, price: hasPrice ? `${priceNum.toFixed(3)} €/L` : "Prix N/D", majDate, source: "Données officielles" });
       }
     } catch (e) {
-      console.warn("Recherche officielle des stations indisponible", e);
+      console.warn("Base officielle des carburants indisponible ; poursuite avec OpenStreetMap.", e);
     }
   }
 
-  // 2) Complément OpenStreetMap sur 10 km : toutes les stations-service,
-  // plus les objets explicitement identifiés comme E.Leclerc (marque, nom,
-  // opérateur). Cela permet de retrouver une station même si sa fiche prix
-  // n'est pas publiée dans la base officielle.
-  try {
-    const leclercRegex = "leclerc|e\\.?\\s*leclerc";
-    const query = `[out:json][timeout:25];(\n      nwr(around:${RADIUS_M},${lat},${lon})[amenity=fuel];\n      nwr(around:${RADIUS_M},${lat},${lon})[brand~"${leclercRegex}",i];\n      nwr(around:${RADIUS_M},${lat},${lon})[name~"${leclercRegex}",i];\n      nwr(around:${RADIUS_M},${lat},${lon})[operator~"${leclercRegex}",i];\n    );out center 300;`;
-    const osmResp = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body: "data=" + encodeURIComponent(query)
-    });
-    if (!osmResp.ok) throw new Error("Overpass API indisponible");
-    const osmData = await osmResp.json();
-    const osmElements = Array.isArray(osmData?.elements) ? osmData.elements : [];
-    for (const el of osmElements) {
-      const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
-      const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
-      if (typeof pLat !== "number" || typeof pLon !== "number") continue;
-      const tags = el.tags || {};
-      const brandText = [tags.brand, tags.operator, tags.name].filter(Boolean).join(" ");
-      const isLeclerc = /e?\.?\s*leclerc/i.test(brandText);
-      const name = tags.brand || tags.operator || tags.name || (isLeclerc ? "E.Leclerc" : "Station-service");
-      const address = [tags["addr:street"], tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ") || name;
-      addStation({
-        name, address, lat: pLat, lon: pLon,
-        priceNum: 999, price: "Prix N/D", majDate: "",
-        source: "OpenStreetMap", isLeclerc
-      });
+  // 2) OpenStreetMap : requête volontairement simple pour éviter qu'un filtre
+  // de marque mal interprété fasse échouer toute la recherche.
+  // Plusieurs instances publiques sont essayées successivement en cas de panne.
+  const queries = [
+    `[out:json][timeout:20];(nwr(around:${RADIUS_M},${lat},${lon})[amenity=fuel];nwr(around:${RADIUS_M},${lat},${lon})[brand~"leclerc",i];nwr(around:${RADIUS_M},${lat},${lon})[name~"leclerc",i];nwr(around:${RADIUS_M},${lat},${lon})[operator~"leclerc",i];);out center;`,
+    // Requête de secours ultra-simple : toutes les stations-service OSM.
+    `[out:json][timeout:20];nwr(around:${RADIUS_M},${lat},${lon})[amenity=fuel];out center;`
+  ];
+  const overpassEndpoints = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ];
+  let osmElements = [];
+  for (const query of queries) {
+    for (const endpoint of overpassEndpoints) {
+      try {
+        const osmResp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: "data=" + encodeURIComponent(query)
+        });
+        if (!osmResp.ok) throw new Error(`Overpass HTTP ${osmResp.status}`);
+        const osmData = await osmResp.json();
+        if (!Array.isArray(osmData?.elements)) throw new Error("Réponse Overpass invalide");
+        osmElements = osmData.elements;
+        if (osmElements.length) break;
+      } catch (e) {
+        console.warn(`Recherche OpenStreetMap indisponible (${endpoint}).`, e);
+      }
     }
-  } catch (e) {
-    console.warn("Complément OpenStreetMap des stations indisponible", e);
+    if (osmElements.length) break;
+  }
+  for (const el of osmElements) {
+    const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
+    const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
+    if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+    const tags = el.tags || {};
+    const brandText = [tags.brand, tags.operator, tags.name].filter(Boolean).join(" ");
+    const isLeclerc = /leclerc/i.test(brandText);
+    const name = tags.brand || tags.name || tags.operator || (isLeclerc ? "E.Leclerc" : "Station-service");
+    const address = [tags["addr:street"], tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ") || name;
+    addStation({ name, address, lat: pLat, lon: pLon, priceNum: 999, price: "Prix N/D", majDate: "", source: "OpenStreetMap", isLeclerc });
   }
 
   if (!parsed.length) return [];
 
-  // 3) Calculer les distances routières pour les stations les plus proches
-  // géographiquement et pour toutes les stations E.Leclerc détectées.
-  // OSRM Table accepte au maximum environ 100 coordonnées par requête.
+  // 3) Distances routières OSRM pour les stations les plus proches à vol d'oiseau
+  // et toutes les stations E.Leclerc. Si OSRM échoue, repli sur la distance directe.
   const nearestGeo = [...parsed].sort((a, b) => a.dist - b.dist).slice(0, 85);
-  const leclercStations = parsed.filter(x => x.isLeclerc || /e?\.?\s*leclerc/i.test(`${x.name} ${x.address}`));
+  const leclercStations = parsed.filter(x => x.isLeclerc || /leclerc/i.test(`${x.name} ${x.address}`));
   const routeMap = new Map();
   [...nearestGeo, ...leclercStations].forEach(item => routeMap.set(coordKey(item), item));
   const roadCandidates = [...routeMap.values()].slice(0, 95);
@@ -2945,19 +2952,15 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const destinations = roadCandidates.map((_, i) => i + 1).join(";");
       const tableUrl = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&destinations=${destinations}&annotations=distance`;
       const tableResp = await fetch(tableUrl);
-      if (!tableResp.ok) throw new Error("Service de calcul routier indisponible");
+      if (!tableResp.ok) throw new Error(`OSRM HTTP ${tableResp.status}`);
       const tableData = await tableResp.json();
       const roadDistances = tableData?.distances?.[0];
-      if (Array.isArray(roadDistances)) {
-        roadCandidates.forEach((item, i) => {
-          const meters = roadDistances[i];
-          if (typeof meters === "number" && Number.isFinite(meters) && meters >= 0) {
-            item.roadDist = meters / 1000;
-          }
-        });
-      }
+      if (Array.isArray(roadDistances)) roadCandidates.forEach((item, i) => {
+        const meters = roadDistances[i];
+        if (typeof meters === "number" && Number.isFinite(meters) && meters >= 0) item.roadDist = meters / 1000;
+      });
     } catch (e) {
-      console.warn("Calcul des distances routières indisponible, repli sur la distance directe", e);
+      console.warn("OSRM indisponible ; classement provisoire par distance directe.", e);
     }
   }
 
@@ -2966,9 +2969,6 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
   const byPrice = [...parsed].filter(x => Number.isFinite(x.priceNum) && x.priceNum > 0 && x.priceNum < 900)
     .sort((a, b) => a.priceNum - b.priceNum || roadDistance(a) - roadDistance(b));
   const byLeclerc = [...leclercStations].sort((a, b) => roadDistance(a) - roadDistance(b));
-
-  // 4) La liste contient toujours la station la plus proche en voiture,
-  // la moins chère lorsqu'un prix est connu, et une E.Leclerc si détectée.
   const candidates = [];
   const seen = new Set();
   const pushUnique = (item, badge, badgeClass) => {
@@ -2976,12 +2976,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     const key = coordKey(item);
     if (seen.has(key)) return;
     seen.add(key);
-    candidates.push({
-      ...item,
-      dist: roadDistance(item),
-      badge,
-      badgeClass
-    });
+    candidates.push({ ...item, dist: roadDistance(item), badge, badgeClass });
   };
   pushUnique(byDist[0], "Plus proche", "bg-blue-100 text-blue-800");
   pushUnique(byPrice[0], "Moins cher", "bg-emerald-100 text-emerald-800");
@@ -2996,7 +2991,6 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
   }
   return candidates.slice(0, 4);
 }
-
 async function fetchNearbyElecStations(lat, lon, countryCode) {
   const RADIUS_KM = 5;
   const RADIUS_M = 5000;
@@ -3445,7 +3439,6 @@ function renderExpenseDetailsTab() {
       <div class="text-2xl font-bold text-slate-900">${fmtEur(m.totalExpenses, 2, v)}</div>
       <div class="text-xs text-slate-500 mt-1.5">${count} transaction(s) enregistrée(s)</div>
       <div class="mt-2 pt-2 border-t border-slate-100">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Répartition par année</div>
         <div class="text-xs flex flex-wrap gap-1.5">${expenseYearlyHtml}</div>
       </div>
     </div>
