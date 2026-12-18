@@ -2519,22 +2519,43 @@ function openNavChooser(badgeText, kindLabel, lat, lon, fallbackQuery) {
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
 
-  let navUrl = "";
+  const wazeAppUrl = hasCoords
+    ? `waze://?ll=${lat},${lon}&navigate=yes`
+    : `waze://?q=${encQuery}&navigate=yes`;
+
+  let fallbackUrl = "";
   if (isIOS) {
-    navUrl = hasCoords
+    fallbackUrl = hasCoords
       ? `https://maps.apple.com/?daddr=${lat},${lon}`
       : `https://maps.apple.com/?q=${encQuery}`;
   } else if (isAndroid) {
-    navUrl = hasCoords
+    fallbackUrl = hasCoords
       ? `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(fallbackQuery || kindLabel || "Destination")})`
       : `geo:0,0?q=${encQuery}`;
   } else {
-    navUrl = hasCoords
-      ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
-      : `https://www.google.com/maps/search/?api=1&query=${encQuery}`;
+    fallbackUrl = hasCoords
+      ? `https://waze.com/ul?ll=${lat},${lon}&navigate=yes`
+      : `https://waze.com/ul?q=${encQuery}&navigate=yes`;
   }
 
-  window.open(navUrl, "_blank", "noopener,noreferrer");
+  if (isIOS || isAndroid) {
+    let appOpened = false;
+    const onVisibilityChange = () => {
+      if (document.hidden) appOpened = true;
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange, { once: true });
+
+    window.location.href = wazeAppUrl;
+
+    setTimeout(() => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (!appOpened) {
+        window.location.href = fallbackUrl;
+      }
+    }, 1500);
+  } else {
+    window.open(fallbackUrl, "_blank", "noopener,noreferrer");
+  }
 }
 
 function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
@@ -2570,8 +2591,6 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
         }
       } else if (idx === 0) {
         diffHtml = `<span class="text-red-600 font-bold">(+${absDiff} €)</span>`;
-      } else if (idx === 1) {
-        diffHtml = `<span class="text-emerald-700 font-bold">(−${absDiff} €)</span>`;
       }
     }
 
