@@ -2637,32 +2637,38 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
   const m = v ? computeVehicleMetrics(v) : null;
   const avgCostPerKm = m && Number.isFinite(m.fuelCostPerKm) ? m.fuelCostPerKm : 0;
 
-  // 1) Calcul du coût réel en euros pour chaque station (plein 20 L + trajet)
+  // 1) Prix minimum au litre parmi les stations valides
+  const validPrices = fuelItems
+    .map(item => Number(item.priceNum))
+    .filter(p => Number.isFinite(p) && p > 0 && p < 900);
+  const minPrice = validPrices.length ? Math.min(...validPrices) : null;
+
+  // 2) Calcul du surcoût réel pour chaque station : (prix - prixMin) * 20 L + (distance * coût/km)
   const enrichedItems = fuelItems.map(item => {
     const priceNum = Number(item.priceNum);
     const dist = Number(item.dist) || 0;
     const hasValidPrice = Number.isFinite(priceNum) && priceNum > 0 && priceNum < 900;
-    const totalCost = hasValidPrice
-      ? (priceNum * 20) + (dist * avgCostPerKm)
-      : Infinity;
-    return { ...item, dist, priceNum, hasValidPrice, totalCost };
+    const priceDiffPart = (hasValidPrice && minPrice !== null) ? (priceNum - minPrice) * 20 : 0;
+    const distCostPart = dist * avgCostPerKm;
+    const extraCost = hasValidPrice ? (priceDiffPart + distCostPart) : Infinity;
+    return { ...item, dist, priceNum, hasValidPrice, priceDiffPart, distCostPart, extraCost };
   });
 
-  // 2) Tri par montant total croissant, puis distance croissante, puis prix carburant croissant
+  // 3) Tri par surcoût croissant, puis distance croissante, puis prix carburant croissant
   const sortedItems = [...enrichedItems].sort((a, b) =>
-    (a.totalCost - b.totalCost) ||
+    (a.extraCost - b.extraCost) ||
     (a.dist - b.dist) ||
     ((a.priceNum || 999) - (b.priceNum || 999))
   );
 
   const minDist = Math.min(...sortedItems.map(x => x.dist || 9999));
-  const validCosts = sortedItems.map(x => x.totalCost).filter(c => Number.isFinite(c));
-  const minTotalCost = validCosts.length ? Math.min(...validCosts) : null;
+  const validExtraCosts = sortedItems.map(x => x.extraCost).filter(c => Number.isFinite(c));
+  const minExtraCost = validExtraCosts.length ? Math.min(...validExtraCosts) : null;
 
   const renderRow = (item) => {
     const isClosest = Math.abs(item.dist - minDist) < 0.001;
-    // Surlignage en vert pastel sur la ligne dont le coût calculé en euros est le plus bas
-    const isBestTotalCost = minTotalCost !== null && Number.isFinite(item.totalCost) && Math.abs(item.totalCost - minTotalCost) < 0.004;
+    // Surlignage en vert pastel sur la ligne dont le surcoût calculé en euros est le plus bas
+    const isBestTotalCost = minExtraCost !== null && Number.isFinite(item.extraCost) && Math.abs(item.extraCost - minExtraCost) < 0.004;
 
     const rawName = (item.name || item.address || "Station").trim();
     const label = rawName.length > 26 ? rawName.slice(0, 25) + "…" : rawName;
@@ -2681,22 +2687,28 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     const kindArg = safeInlineJsString("Carburant");
 
     let diffHtml = "";
-    if (minTotalCost !== null && Number.isFinite(item.totalCost)) {
-      const totalDiff = item.totalCost - minTotalCost;
-      if (totalDiff > 0.004) {
-        diffHtml = `<span class="text-red-600 font-bold text-[10px]">(+${totalDiff.toFixed(2)}€)</span>`;
-      }
+    let formulaHtml = "";
+    if (item.hasValidPrice && minPrice !== null && Number.isFinite(item.extraCost)) {
+      const sign = item.extraCost >= 0 ? "+" : "";
+      const diffColorClass = isBestTotalCost ? "text-emerald-800" : "text-red-600";
+      diffHtml = `<span class="${diffColorClass} font-bold text-[10px]">(${sign}${item.extraCost.toFixed(2)}€)</span>`;
+      formulaHtml = `<div class="text-[10px] text-slate-500 px-1.5 pb-1 -mt-0.5 tabular-nums truncate">
+        (${item.priceNum.toFixed(3)}€ − ${minPrice.toFixed(3)}€) × 20 L + (${item.dist.toFixed(1)} km × ${avgCostPerKm.toFixed(2)}€) = <strong>${sign}${item.extraCost.toFixed(2)}€</strong>
+      </div>`;
     }
 
     return `
-      <div class="grid grid-cols-[1fr_64px_46px_64px] items-center gap-1 px-1.5 py-1 ${rowBgClass}">
-        <button type="button" onclick="openNavChooser(${badgeArg}, ${kindArg}, ${latArg}, ${lonArg}, ${fallbackArg})"
-          class="text-left text-[11px] font-bold ${btnClass} hover:opacity-80 underline decoration-dotted cursor-pointer truncate min-w-0">
-          <span>${escapeHtml(label)}</span>
-        </button>
-        <strong class="text-amber-700 text-[11px] tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
-        <span class="text-slate-600 text-[11px] tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
-        <span class="tabular-nums text-right whitespace-nowrap">${diffHtml}</span>
+      <div class="${rowBgClass}">
+        <div class="grid grid-cols-[1fr_64px_46px_64px] items-center gap-1 px-1.5 pt-1 pb-0.5">
+          <button type="button" onclick="openNavChooser(${badgeArg}, ${kindArg}, ${latArg}, ${lonArg}, ${fallbackArg})"
+            class="text-left text-[11px] font-bold ${btnClass} hover:opacity-80 underline decoration-dotted cursor-pointer truncate min-w-0">
+            <span>${escapeHtml(label)}</span>
+          </button>
+          <strong class="text-amber-700 text-[11px] tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
+          <span class="text-slate-600 text-[11px] tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
+          <span class="tabular-nums text-right whitespace-nowrap">${diffHtml}</span>
+        </div>
+        ${formulaHtml}
       </div>`;
   };
 
