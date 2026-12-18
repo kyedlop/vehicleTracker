@@ -105,20 +105,37 @@
           <select id="vehicleSelect" aria-label="Sélectionner un véhicule"
             class="bg-white/10 text-white border border-white/20 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-400 min-w-[180px]">
           </select>
-          <button id="headerAddVehicleBtn" type="button" onclick="openVehicleModal()"
-            class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
-            + Véhicule
-          </button>
+
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
-          <span id="oneDriveHeaderStatus" title="État de sauvegarde" class="cursor-default text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full font-medium">👁️ Mode démo (lecture seule)</span>
-          <button type="button" id="profileHeaderBtn" onclick="handleHeaderAccountClick()" title="Mon profil / Connexion Google" aria-label="Mon profil"
-            class="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition cursor-pointer">
-            <img id="headerProfileAvatar" src="" alt="Avatar" class="hidden w-6 h-6 rounded-full object-cover border border-white/30" />
-            <span id="headerProfileInitials" class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-bold">👤</span>
-            <span id="headerProfileShortName" class="hidden sm:inline max-w-[140px] truncate">Connexion Google</span>
-          </button>
+        <div class="flex flex-col items-end gap-1.5">
+          <div class="flex items-center gap-2 flex-wrap justify-end">
+            <span id="oneDriveHeaderStatus" title="État de sauvegarde" class="cursor-default text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full font-medium">👁️ Mode démo (lecture seule)</span>
+            <button type="button" id="profileHeaderBtn" onclick="handleHeaderAccountClick()" title="Mon profil / Connexion Google" aria-label="Mon profil"
+              class="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition cursor-pointer">
+              <img id="headerProfileAvatar" src="" alt="Avatar" class="hidden w-6 h-6 rounded-full object-cover border border-white/30" />
+              <span id="headerProfileInitials" class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-bold">👤</span>
+              <span id="headerProfileShortName" class="hidden sm:inline max-w-[140px] truncate">Connexion Google</span>
+            </button>
+          </div>
+          <!-- Menu déroulant des onglets placé sous la photo profil -->
+          <div class="relative sm:hidden">
+            <button type="button" id="mobileTabMenuBtn" onclick="toggleMobileTabMenu()" aria-expanded="false" aria-controls="mobileTabDropdown"
+              class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition cursor-pointer">
+              <span id="mobileActiveTabLabel">⚡ Accès Rapide</span>
+              <svg id="mobileTabChevron" class="w-3.5 h-3.5 text-white/80 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <div id="mobileTabDropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden py-1.5 z-50">
+              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 bg-blue-50 text-blue-600 cursor-pointer" data-tab="quick" onclick="selectMobileTab('quick')">⚡ Accès Rapide</button>
+              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="dashboard" onclick="selectMobileTab('dashboard')">📊 Tableau de bord</button>
+              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="fuel-details" onclick="selectMobileTab('fuel-details')">📈 Pleins & Conso</button>
+              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="expenses-details" onclick="selectMobileTab('expenses-details')">📉 Dépenses</button>
+              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="benefits" onclick="selectMobileTab('benefits')">💶 Bénéfices</button>
+              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="vehicles" onclick="selectMobileTab('vehicles')">🚘 Véhicules</button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -126,25 +143,6 @@
     <!-- Navigation par onglets (menu déroulant vertical sur mobile, barre horizontale sur bureau) -->
     <nav class="bg-white border-b border-slate-200 px-4 relative z-30">
       <div class="max-w-7xl mx-auto">
-        <!-- Menu déroulant vertical sur mobile -->
-        <div class="sm:hidden py-2.5 relative">
-          <button type="button" id="mobileTabMenuBtn" onclick="toggleMobileTabMenu()" aria-expanded="false" aria-controls="mobileTabDropdown"
-            class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-800 transition cursor-pointer">
-            <span id="mobileActiveTabLabel">⚡ Accès Rapide</span>
-            <svg id="mobileTabChevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <div id="mobileTabDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden py-1.5 z-50">
-            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 bg-blue-50 text-blue-600 cursor-pointer" data-tab="quick" onclick="selectMobileTab('quick')">⚡ Accès Rapide</button>
-            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="dashboard" onclick="selectMobileTab('dashboard')">📊 Tableau de bord</button>
-            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="fuel-details" onclick="selectMobileTab('fuel-details')">📈 Pleins & Conso</button>
-            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="expenses-details" onclick="selectMobileTab('expenses-details')">📉 Dépenses</button>
-            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="benefits" onclick="selectMobileTab('benefits')">💶 Bénéfices</button>
-            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="vehicles" onclick="selectMobileTab('vehicles')">🚘 Véhicules</button>
-          </div>
-        </div>
-
         <!-- Onglets horizontaux sur grand écran -->
         <div class="hidden sm:flex gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
           <button type="button" class="tab-btn active border-b-2 border-blue-600 text-blue-600 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="quick" onclick="switchTab('quick')">⚡ Accès Rapide</button>
@@ -305,7 +303,7 @@
               </select>
               <button id="fuelAddBtn" type="button" onclick="openFuelModal()"
                 class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
-                + Ajouter un plein
+                + Plein / Recharge
               </button>
             </div>
           </div>
@@ -356,7 +354,7 @@
                 class="flex-1 sm:w-60 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-blue-600" />
               <button id="expAddBtn" type="button" onclick="openExpenseModal()"
                 class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
-                + Ajouter une dépense
+                + Dépense
               </button>
             </div>
           </div>
@@ -398,14 +396,14 @@
       <section id="tab-benefits" class="hidden space-y-5">
         <div id="benefitKpis" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-          <h3 id="benChartTitle" class="text-base font-bold text-slate-900 mb-1">📈 Évolution de l'écart Bénéfices − Coût</h3>
+          <h3 id="benChartTitle" class="text-base font-bold text-slate-900 mb-1">📈 Ecart - Bénéfice v/s Coût</h3>
           <p id="benefitForecastText" class="text-xs text-slate-500 mb-4">Historique de l'écart et estimation de la date d'équilibre.</p>
           <div class="chart-box" style="height:310px"><canvas id="benefitHistoryChart"></canvas></div>
         </div>
         <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 id="benHistoryTitle" class="text-base font-bold text-slate-900">📋 Historique des Bénéfices</h3>
-            <div class="flex flex-wrap gap-2"><button type="button" onclick="switchTab('benefit-categories')" title="Gestion des catégories" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">🏷️ Catégorie</button><button id="benAddBtn" type="button" onclick="openBenefitModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer">+ Ajouter une ligne</button></div>
+            <div class="flex flex-wrap gap-2"><button type="button" onclick="switchTab('benefit-categories')" title="Gestion des catégories" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">🏷️ Catégorie</button><button id="benAddBtn" type="button" onclick="openBenefitModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer">+ Bénéfice</button></div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
@@ -660,9 +658,7 @@
         <div class="min-w-0 flex-1">
           <div id="modalProfileFullName" class="text-base font-bold truncate">Utilisateur Google</div>
           <div id="modalProfileEmail" class="text-xs text-slate-300 truncate mt-0.5">—</div>
-          <div id="modalProfileConnectedBadge" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[11px] font-medium">
-            <span>✓</span> Connecté avec Google
-          </div>
+
         </div>
         <button id="profileLogoutBtn" type="button" onclick="autoTrackLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-300/30 text-white text-xs font-semibold cursor-pointer">Déconnexion</button>
       </div>
@@ -967,7 +963,6 @@ function applyLanguageToDOM() {
   setText("confirmOkBtn", t("deleteBtn"));
 
   setText("profileModalTitle", t("profileTitle"));
-  setHtml("modalProfileConnectedBadge", `<span>✓</span> ${t("connectedGoogle")}`);
   setText("pLangLabel", t("langLabel"));
   setText("pResetGoogleBtn", t("resetGoogle"));
   const logoutBtn = document.getElementById("profileLogoutBtn");
@@ -1865,7 +1860,7 @@ function refreshAllViews() {
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span class="text-2xl font-bold text-indigo-600">${fmtNum(m.totalKmDriven, 0)}km</span>
         <span class="text-slate-300 font-bold">•</span>
-        <span class="text-2xl font-bold text-slate-900">Odo: ${fmtNum(m.currentOdometer, 0)} km</span>
+        <span class="text-2xl font-bold text-slate-900">${fmtNum(m.currentOdometer, 0)} km</span>
       </div>
       <div class="text-xs text-slate-500 mt-1.5 leading-relaxed">${yearlyDistancesHtml}</div>
     </div>
@@ -2657,7 +2652,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     }
 
     return `
-      <div class="grid grid-cols-[96px_1fr_56px_74px] items-center gap-2 bg-slate-50/90 rounded-md px-2 py-1.5">
+      <div class="grid grid-cols-[96px_1fr_56px_74px] items-center gap-2 px-1 py-1">
         <button type="button" onclick="openNavChooser(${badgeArg}, ${kindArg}, ${latArg}, ${lonArg}, ${fallbackArg})"
           class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] font-bold ${badgeClass} hover:opacity-85 underline decoration-dotted cursor-pointer whitespace-nowrap">
           <span>${escapeHtml(badge)}</span>
@@ -2671,6 +2666,28 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
   fuelBox.innerHTML = fuelItems.length
     ? fuelItems.map((item, idx) => renderRow(item, idx, "Carburant", "Plus proche", "bg-blue-100 text-blue-800", "text-amber-700")).join("")
     : `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 5 km.</div>`;
+}
+
+
+let nearbyWatchId = null;
+let lastWatchFetchPos = null;
+function startNearbyLiveTracking() {
+  if (!navigator.geolocation || nearbyWatchId !== null) return;
+  try {
+    nearbyWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const newLat = pos.coords.latitude;
+        const newLon = pos.coords.longitude;
+        cachedUserPos = { lat: newLat, lon: newLon };
+        if (!lastWatchFetchPos || haversineKm(lastWatchFetchPos.lat, lastWatchFetchPos.lon, newLat, newLon) >= 0.15) {
+          lastWatchFetchPos = { lat: newLat, lon: newLon };
+          loadNearbyStations(true);
+        }
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
+  } catch (e) {}
 }
 
 let cachedUserPos = null;
@@ -2776,9 +2793,42 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     if (!parsed.length) return [];
     const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.priceNum - b.priceNum);
     const byPrice = [...parsed].sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
-    const closest = { ...byDist[0], badge: "Plus proche", badgeClass: "bg-blue-100 text-blue-800" };
-    const cheapest = { ...byPrice[0], badge: "Moins cher", badgeClass: "bg-emerald-100 text-emerald-800" };
-    return [closest, cheapest];
+    const candidates = [];
+    const seen = new Set();
+    const pushUnique = (item, badge, badgeClass) => {
+      if (!item) return;
+      const key = `${item.lat.toFixed(5)}_${item.lon.toFixed(5)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      candidates.push({ ...item, badge, badgeClass });
+    };
+    pushUnique(byDist[0], "Plus proche", "bg-blue-100 text-blue-800");
+    pushUnique(byPrice[0], "Moins cher", "bg-emerald-100 text-emerald-800");
+    for (const item of byPrice) {
+      if (candidates.length >= 5) break;
+      pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
+    }
+    for (const item of byDist) {
+      if (candidates.length >= 5) break;
+      pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
+    }
+    // Distance routière réelle via OSRM (type Waze)
+    await Promise.all(candidates.map(async (item) => {
+      try {
+        const routeUrl = `https://router.project-osrm.org/route/v1/driving/${lon},${lat};${item.lon},${item.lat}?overview=false`;
+        const rResp = await fetch(routeUrl);
+        if (rResp.ok) {
+          const rData = await rResp.json();
+          const meters = rData?.routes?.[0]?.distance;
+          if (typeof meters === "number" && Number.isFinite(meters)) {
+            item.dist = meters / 1000;
+          }
+        }
+      } catch (e) {
+        // Repli haversine déjà présent dans item.dist
+      }
+    }));
+    return candidates.slice(0, 5);
   }
 
   // 2) Partout ailleurs dans le monde : OpenStreetMap (Overpass)
@@ -2795,11 +2845,25 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     parsed.push({ name, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: "Prix local (OSM)", dist, priceNum: 999 });
   }
   parsed.sort((a, b) => a.dist - b.dist);
-  return parsed.slice(0, 2).map((item, idx) => ({
+  const top5 = parsed.slice(0, 5).map((item, idx) => ({
     ...item,
-    badge: idx === 0 ? "Plus proche" : "Moins cher",
-    badgeClass: idx === 0 ? "bg-blue-100 text-blue-800" : "bg-slate-200 text-slate-700"
+    badge: idx === 0 ? "Plus proche" : (item.name ? item.name.slice(0, 14) : "Station"),
+    badgeClass: idx === 0 ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-700"
   }));
+  await Promise.all(top5.map(async (item) => {
+    try {
+      const routeUrl = `https://router.project-osrm.org/route/v1/driving/${lon},${lat};${item.lon},${item.lat}?overview=false`;
+      const rResp = await fetch(routeUrl);
+      if (rResp.ok) {
+        const rData = await rResp.json();
+        const meters = rData?.routes?.[0]?.distance;
+        if (typeof meters === "number" && Number.isFinite(meters)) {
+          item.dist = meters / 1000;
+        }
+      }
+    } catch (e) {}
+  }));
+  return top5;
 }
 
 function parseElecTariffFromText(raw) {
@@ -3001,6 +3065,7 @@ async function loadNearbyStations(forceRefresh = false) {
     setNearbyProgress(100, "Terminé !", true);
     setSubNearbyProgress("fuel", 100, true);
     renderNearbyLinesInDOM(fuelItems);
+    startNearbyLiveTracking();
     setTimeout(() => {
       setNearbyProgress(100, "", false);
       setSubNearbyProgress("fuel", 100, false);
@@ -4020,7 +4085,7 @@ function renderBenefitsTab() {
 
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-3.5">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">⚖️ Ecart Bénéfice v/s Coût</h3>
+        <h3 class="text-base font-bold text-slate-900">⚖️ Amortissement</h3>
         <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isPositive ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
           Couverture : ${fmtNum(coveragePct, 1)}%
         </span>
@@ -4199,10 +4264,19 @@ function setSyncStatusBadge(state) {
   const badge = document.getElementById("oneDriveHeaderStatus");
   if (!badge) return;
   badge.dataset.state = state;
-  if (!currentUser || state === "demo") badge.textContent = t("demoModeBadge");
-  else if (state === "saving") badge.textContent = t("saving");
-  else if (state === "error") badge.textContent = t("saveErr");
-  else badge.textContent = t("savedOk");
+  if (!currentUser) {
+    badge.textContent = t("demoModeBadge");
+    badge.classList.remove("hidden");
+  } else if (state === "saving") {
+    badge.textContent = t("saving");
+    badge.classList.remove("hidden");
+  } else if (state === "error") {
+    badge.textContent = t("saveErr");
+    badge.classList.remove("hidden");
+  } else {
+    badge.textContent = t("savedOk");
+    badge.classList.remove("hidden");
+  }
 }
 
 function getCloudFileName(email) {
