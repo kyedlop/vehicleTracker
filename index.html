@@ -2692,7 +2692,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
       const sign = item.extraCost >= 0 ? "+" : "";
       const diffColorClass = isBestTotalCost ? "text-emerald-800" : "text-red-600";
       diffHtml = `<span class="${diffColorClass} font-bold text-[10px]">(${sign}${item.extraCost.toFixed(2)}€)</span>`;
-      const dateStr = item.majDate ? ` Date: ${escapeHtml(item.majDate)}` : "";
+      const dateStr = item.majDate ? ` (Màj ${escapeHtml(item.majDate)})` : "";
       formulaHtml = `<div class="text-[10px] text-slate-500 px-1.5 pb-1 -mt-0.5 tabular-nums truncate">
         (${item.priceNum.toFixed(3)}€ - ${minPrice.toFixed(3)}€) x 20L + (${item.dist.toFixed(1)}km x ${avgCostPerKm.toFixed(2)}€)${dateStr}
       </div>`;
