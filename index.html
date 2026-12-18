@@ -99,41 +99,37 @@
   <div id="appView">
     <!-- Barre supérieure -->
     <header class="bg-black text-white sticky top-0 z-40 shadow-md" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
-      <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <select id="vehicleSelect" aria-label="Sélectionner un véhicule"
-            class="bg-white/10 text-white border border-white/20 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-400 min-w-[180px]">
-          </select>
+      <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <!-- 1ère ligne (mobile) : Photo profil + Dropdown véhicules -->
+        <div class="flex items-center gap-2.5 w-full sm:w-auto sm:flex-1 sm:justify-between">
+          <button type="button" id="profileHeaderBtn" onclick="handleHeaderAccountClick()" title="Mon profil / Connexion Google" aria-label="Mon profil"
+            class="shrink-0 sm:order-2 flex items-center gap-2 px-2 py-1.5 sm:px-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition cursor-pointer">
+            <img id="headerProfileAvatar" src="" alt="Avatar" class="hidden w-6 h-6 rounded-full object-cover border border-white/30" />
+            <span id="headerProfileInitials" class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-bold">👤</span>
+            <span id="headerProfileShortName" class="hidden sm:inline max-w-[140px] truncate">Connexion Google</span>
+          </button>
 
+          <select id="vehicleSelect" aria-label="Sélectionner un véhicule"
+            class="sm:order-1 flex-1 sm:flex-initial min-w-0 sm:min-w-[180px] bg-white/10 text-white border border-white/20 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-400">
+          </select>
         </div>
 
-        <div class="flex flex-col items-end gap-1.5">
-          <div class="flex items-center gap-2 flex-wrap justify-end">
-            
-            <button type="button" id="profileHeaderBtn" onclick="handleHeaderAccountClick()" title="Mon profil / Connexion Google" aria-label="Mon profil"
-              class="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition cursor-pointer">
-              <img id="headerProfileAvatar" src="" alt="Avatar" class="hidden w-6 h-6 rounded-full object-cover border border-white/30" />
-              <span id="headerProfileInitials" class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-[11px] font-bold">👤</span>
-              <span id="headerProfileShortName" class="hidden sm:inline max-w-[140px] truncate">Connexion Google</span>
-            </button>
-          </div>
-          <!-- Menu déroulant des onglets placé sous la photo profil -->
-          <div class="relative sm:hidden">
-            <button type="button" id="mobileTabMenuBtn" onclick="toggleMobileTabMenu()" aria-expanded="false" aria-controls="mobileTabDropdown"
-              class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition cursor-pointer">
-              <span id="mobileActiveTabLabel">⚡ Accès Rapide</span>
-              <svg id="mobileTabChevron" class="w-3.5 h-3.5 text-white/80 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div id="mobileTabDropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden py-1.5 z-50">
-              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 bg-blue-50 text-blue-600 cursor-pointer" data-tab="quick" onclick="selectMobileTab('quick')">⚡ Accès Rapide</button>
-              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="dashboard" onclick="selectMobileTab('dashboard')">📊 Tableau de bord</button>
-              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="fuel-details" onclick="selectMobileTab('fuel-details')">📈 Pleins & Conso</button>
-              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="expenses-details" onclick="selectMobileTab('expenses-details')">📉 Dépenses</button>
-              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="benefits" onclick="selectMobileTab('benefits')">💶 Bénéfices</button>
-              <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="vehicles" onclick="selectMobileTab('vehicles')">🚘 Véhicules</button>
-            </div>
+        <!-- 2ème ligne (mobile) : Dropdown des onglets -->
+        <div class="relative w-full sm:hidden">
+          <button type="button" id="mobileTabMenuBtn" onclick="toggleMobileTabMenu()" aria-expanded="false" aria-controls="mobileTabDropdown"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition cursor-pointer">
+            <span id="mobileActiveTabLabel">⚡ Accès Rapide</span>
+            <svg id="mobileTabChevron" class="w-3.5 h-3.5 text-white/80 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <div id="mobileTabDropdown" class="hidden absolute left-0 right-0 mt-1.5 w-full bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden py-1.5 z-50">
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 bg-blue-50 text-blue-600 cursor-pointer" data-tab="quick" onclick="selectMobileTab('quick')">⚡ Accès Rapide</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="dashboard" onclick="selectMobileTab('dashboard')">📊 Tableau de bord</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="fuel-details" onclick="selectMobileTab('fuel-details')">📈 Pleins & Conso</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="expenses-details" onclick="selectMobileTab('expenses-details')">📉 Dépenses</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="benefits" onclick="selectMobileTab('benefits')">💶 Bénéfices</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="vehicles" onclick="selectMobileTab('vehicles')">🚘 Véhicules</button>
           </div>
         </div>
       </div>
@@ -1175,6 +1171,7 @@ function ensureDemoVehiclePresent() {
   if (demoIdx === -1) {
     db.vehicles.unshift(createDemoVehicleTemplate());
   } else {
+    db.vehicles[demoIdx].name = "Démo";
     db.vehicles[demoIdx].isDemo = true;
     db.vehicles[demoIdx].isUserCreated = false;
     db.vehicles[demoIdx].ownerId = null;
@@ -1473,8 +1470,8 @@ function populateVehicleSelector() {
   vehicles.forEach(v => {
     const option = document.createElement("option");
     option.value = String(v.id ?? "");
-    const labelName = String(v.name || `${v.brand || ""} ${v.model || ""}`.trim() || "Véhicule");
-    option.textContent = v.isDemo ? `👁️ ${labelName}` : `🚘 ${labelName}`;
+    const labelName = v.isDemo ? "Démo" : String(v.name || `${v.brand || ""} ${v.model || ""}`.trim() || "Véhicule");
+    option.textContent = v.isDemo ? `👁️ Démo` : `🚘 ${labelName}`;
     sel.appendChild(option);
   });
   const activeId = String(activeVehicleId ?? "");
@@ -2684,7 +2681,9 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
 
 
 let nearbyWatchId = null;
+let nearbyRefreshTimer = null;
 let lastWatchFetchPos = null;
+let lastWatchFetchTs = 0;
 function startNearbyLiveTracking() {
   if (!navigator.geolocation || nearbyWatchId !== null) return;
   try {
@@ -2692,15 +2691,30 @@ function startNearbyLiveTracking() {
       (pos) => {
         const newLat = pos.coords.latitude;
         const newLon = pos.coords.longitude;
+        const now = Date.now();
         cachedUserPos = { lat: newLat, lon: newLon };
-        if (!lastWatchFetchPos || haversineKm(lastWatchFetchPos.lat, lastWatchFetchPos.lon, newLat, newLon) >= 0.15) {
+        const moved = !lastWatchFetchPos || haversineKm(lastWatchFetchPos.lat, lastWatchFetchPos.lon, newLat, newLon) >= 0.05;
+        if (moved && (now - lastWatchFetchTs) >= 10000) {
           lastWatchFetchPos = { lat: newLat, lon: newLon };
+          lastWatchFetchTs = now;
           loadNearbyStations(true);
         }
       },
       () => {},
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
+    if (!nearbyRefreshTimer) {
+      nearbyRefreshTimer = setInterval(() => {
+        if (document.visibilityState === "visible" && cachedUserPos) {
+          const moved = !lastWatchFetchPos || haversineKm(lastWatchFetchPos.lat, lastWatchFetchPos.lon, cachedUserPos.lat, cachedUserPos.lon) >= 0.02;
+          if (moved || (Date.now() - lastWatchFetchTs) >= 10000) {
+            lastWatchFetchPos = { ...cachedUserPos };
+            lastWatchFetchTs = Date.now();
+            loadNearbyStations(true);
+          }
+        }
+      }, 10000);
+    }
   } catch (e) {}
 }
 
