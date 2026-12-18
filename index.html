@@ -2836,7 +2836,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const dist = haversineKm(lat, lon, pLat, pLon);
       if (dist > 5) continue;
       const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-      const label = (r.nom || r.enseigne || r.marque || r.ville || address);
+      const label = (r.enseigne || r.marque || r.nom || r.ville || address);
       parsed.push({ name: label, address, lat: pLat, lon: pLon, priceNum, price: `${priceNum.toFixed(3)} €/L`, dist });
     }
     if (!parsed.length) return [];
@@ -2854,11 +2854,11 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     pushUnique(byDist[0], "Plus proche", "bg-blue-100 text-blue-800");
     pushUnique(byPrice[0], "Moins cher", "bg-emerald-100 text-emerald-800");
     for (const item of byPrice) {
-      if (candidates.length >= 5) break;
+      if (candidates.length >= 4) break;
       pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
     }
     for (const item of byDist) {
-      if (candidates.length >= 5) break;
+      if (candidates.length >= 4) break;
       pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
     }
     // Distance routière réelle via OSRM (type Waze)
@@ -2877,7 +2877,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
         // Repli haversine déjà présent dans item.dist
       }
     }));
-    return candidates.slice(0, 5);
+    return candidates.slice(0, 4);
   }
 
   // 2) Partout ailleurs dans le monde : OpenStreetMap (Overpass)
@@ -2888,18 +2888,18 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
     if (typeof pLat !== "number" || typeof pLon !== "number") continue;
     const tags = el.tags || {};
-    const name = tags.name || tags.brand || tags.operator || "Station-service";
+    const name = tags.brand || tags.operator || tags.name || "Station-service";
     const dist = haversineKm(lat, lon, pLat, pLon);
     if (dist > 5) continue;
     parsed.push({ name, address: tags["addr:street"] || name, lat: pLat, lon: pLon, price: "Prix local (OSM)", dist, priceNum: 999 });
   }
   parsed.sort((a, b) => a.dist - b.dist);
-  const top5 = parsed.slice(0, 5).map((item, idx) => ({
+  const top4 = parsed.slice(0, 4).map((item, idx) => ({
     ...item,
     badge: idx === 0 ? "Plus proche" : (item.name ? item.name.slice(0, 14) : "Station"),
     badgeClass: idx === 0 ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-700"
   }));
-  await Promise.all(top5.map(async (item) => {
+  await Promise.all(top4.map(async (item) => {
     try {
       const routeUrl = `https://router.project-osrm.org/route/v1/driving/${lon},${lat};${item.lon},${item.lat}?overview=false`;
       const rResp = await fetch(routeUrl);
@@ -2912,7 +2912,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       }
     } catch (e) {}
   }));
-  return top5;
+  return top4;
 }
 
 function parseElecTariffFromText(raw) {
