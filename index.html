@@ -2692,9 +2692,16 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
       const sign = item.extraCost >= 0 ? "+" : "";
       const diffColorClass = isBestTotalCost ? "text-emerald-800" : "text-red-600";
       diffHtml = `<span class="${diffColorClass} font-bold text-[10px]">(${sign}${item.extraCost.toFixed(2)}€)</span>`;
-      const dateStr = item.majDate ? ` (Màj ${escapeHtml(item.majDate)})` : "";
+      const todayObj = new Date();
+      const todayFormatted = `${String(todayObj.getDate()).padStart(2, "0")}.${String(todayObj.getMonth() + 1).padStart(2, "0")}.${todayObj.getFullYear()}`;
+      let dateHtml = "";
+      if (item.majDate) {
+        const isToday = item.majDate === todayFormatted;
+        const dateColorClass = isToday ? "text-blue-900 font-semibold" : "text-slate-400";
+        dateHtml = `<span class="${dateColorClass}">(${escapeHtml(item.majDate)})</span> `;
+      }
       formulaHtml = `<div class="text-[10px] text-slate-500 px-1.5 pb-1 -mt-0.5 tabular-nums truncate">
-        (${item.priceNum.toFixed(3)}€ - ${minPrice.toFixed(3)}€) x 20L + (${item.dist.toFixed(1)}km x ${avgCostPerKm.toFixed(2)}€)${dateStr}
+        ${dateHtml}(${item.priceNum.toFixed(3)}€ - ${minPrice.toFixed(3)}€) x 20L + (${item.dist.toFixed(1)}km x ${avgCostPerKm.toFixed(2)}€)
       </div>`;
     }
 
