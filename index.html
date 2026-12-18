@@ -2657,10 +2657,15 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     const kindArg = safeInlineJsString("Carburant");
 
     let diffHtml = "";
-    if (!isCheapest && minPrice !== null && Number.isFinite(item.priceNum) && item.priceNum > 0 && item.priceNum < 900) {
-      const diff20L = (item.priceNum - minPrice) * 20;
-      if (diff20L > 0.004) {
-        diffHtml = `<span class="text-red-600 font-bold">(+${diff20L.toFixed(2)} €)</span>`;
+    if (minPrice !== null && Number.isFinite(item.priceNum) && item.priceNum > 0 && item.priceNum < 900) {
+      const v = getActiveVehicle();
+      const m = v ? computeVehicleMetrics(v) : null;
+      const avgCostPerKm = m && Number.isFinite(m.fuelCostPerKm) ? m.fuelCostPerKm : 0;
+      const fuelDiff = (item.priceNum - minPrice) * 20;
+      const travelCost = (Number(item.dist) || 0) * avgCostPerKm;
+      const totalDiff = fuelDiff + travelCost;
+      if (totalDiff > 0.004) {
+        diffHtml = `<span class="text-red-600 font-bold">(+${totalDiff.toFixed(2)} €)</span>`;
       }
     }
 
@@ -2681,9 +2686,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
 
 
 let nearbyWatchId = null;
-let nearbyRefreshTimer = null;
-let lastWatchFetchPos = null;
-let lastWatchFetchTs = 0;
+let lastCoords = null;
 function startNearbyLiveTracking() {
   if (!navigator.geolocation || nearbyWatchId !== null) return;
   try {
@@ -2691,30 +2694,17 @@ function startNearbyLiveTracking() {
       (pos) => {
         const newLat = pos.coords.latitude;
         const newLon = pos.coords.longitude;
-        const now = Date.now();
         cachedUserPos = { lat: newLat, lon: newLon };
-        const moved = !lastWatchFetchPos || haversineKm(lastWatchFetchPos.lat, lastWatchFetchPos.lon, newLat, newLon) >= 0.05;
-        if (moved && (now - lastWatchFetchTs) >= 10000) {
-          lastWatchFetchPos = { lat: newLat, lon: newLon };
-          lastWatchFetchTs = now;
+        const coordsChanged = !lastCoords || newLat !== lastCoords.lat || newLon !== lastCoords.lon;
+        const movedEnough = !lastCoords || haversineKm(lastCoords.lat, lastCoords.lon, newLat, newLon) >= 0.5;
+        if (coordsChanged && movedEnough) {
+          lastCoords = { lat: newLat, lon: newLon };
           loadNearbyStations(true);
         }
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
-    if (!nearbyRefreshTimer) {
-      nearbyRefreshTimer = setInterval(() => {
-        if (document.visibilityState === "visible" && cachedUserPos) {
-          const moved = !lastWatchFetchPos || haversineKm(lastWatchFetchPos.lat, lastWatchFetchPos.lon, cachedUserPos.lat, cachedUserPos.lon) >= 0.02;
-          if (moved || (Date.now() - lastWatchFetchTs) >= 10000) {
-            lastWatchFetchPos = { ...cachedUserPos };
-            lastWatchFetchTs = Date.now();
-            loadNearbyStations(true);
-          }
-        }
-      }, 10000);
-    }
   } catch (e) {}
 }
 
@@ -3054,7 +3044,12 @@ async function loadNearbyStations(forceRefresh = false) {
   setNearbyProgress(progressVal, "Récupération de votre position…", true);
   setSubNearbyProgress("fuel", fuelProg, true);
 
-  fuelBox.innerHTML = `<div class="text-slate-400 italic">Chargement des stations carburant…</div>`;
+  const hasExistingRows = nearbyStationsCache.fuel && nearbyStationsCache.fuel.length > 0;
+  if (hasExistingRows) {
+    fuelBox.classList.add("opacity-60", "transition-opacity", "duration-200");
+  } else {
+    fuelBox.innerHTML = `<div class="text-slate-400 italic">Chargement des stations carburant…</div>`;
+  }
 
   // Smoothly advance bars while waiting for slow network/GPS calls
   const ticker = setInterval(() => {
@@ -3070,6 +3065,7 @@ async function loadNearbyStations(forceRefresh = false) {
 
   try {
     const pos = await getUserPositionAsync(forceRefresh);
+    lastCoords = { lat: pos.lat, lon: pos.lon };
     progressVal = Math.max(progressVal, 30);
     setNearbyProgress(progressVal, "Identification de la zone…", true);
 
@@ -3092,6 +3088,7 @@ async function loadNearbyStations(forceRefresh = false) {
 
     setNearbyProgress(100, "Terminé !", true);
     setSubNearbyProgress("fuel", 100, true);
+    fuelBox.classList.remove("opacity-60");
     renderNearbyLinesInDOM(fuelItems);
     startNearbyLiveTracking();
     setTimeout(() => {
@@ -3102,7 +3099,10 @@ async function loadNearbyStations(forceRefresh = false) {
     clearInterval(ticker);
     setNearbyProgress(0, "", false);
     setSubNearbyProgress("fuel", 0, false);
-    renderNearbyLinesInDOM([], "Activez la géolocalisation pour afficher les stations proches.");
+    fuelBox.classList.remove("opacity-60");
+    if (!nearbyStationsCache.fuel || !nearbyStationsCache.fuel.length) {
+      renderNearbyLinesInDOM([], "Activez la géolocalisation pour afficher les stations proches.");
+    }
   }
 }
 
