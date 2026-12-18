@@ -113,15 +113,37 @@
       </div>
     </header>
 
-    <!-- Navigation par onglets -->
-    <nav class="bg-white border-b border-slate-200 px-4 overflow-x-auto no-scrollbar">
-      <div class="max-w-7xl mx-auto flex gap-1 sm:gap-2">
-        <button type="button" class="tab-btn active border-b-2 border-blue-600 text-blue-600 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="quick" onclick="switchTab('quick')">⚡ Accès Rapide</button>
-        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Tableau de bord</button>
-        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="fuel-details" onclick="switchTab('fuel-details')">📈 Pleins & Conso</button>
-        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="expenses-details" onclick="switchTab('expenses-details')">📉 Dépenses</button>
-        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="benefits" onclick="switchTab('benefits')">💶 Bénéfices</button>
-        <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="vehicles" onclick="switchTab('vehicles')">🚘 Véhicules</button>
+    <!-- Navigation par onglets (menu déroulant vertical sur mobile, barre horizontale sur bureau) -->
+    <nav class="bg-white border-b border-slate-200 px-4 relative z-30">
+      <div class="max-w-7xl mx-auto">
+        <!-- Menu déroulant vertical sur mobile -->
+        <div class="sm:hidden py-2.5 relative">
+          <button type="button" id="mobileTabMenuBtn" onclick="toggleMobileTabMenu()" aria-expanded="false" aria-controls="mobileTabDropdown"
+            class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-800 transition cursor-pointer">
+            <span id="mobileActiveTabLabel">⚡ Accès Rapide</span>
+            <svg id="mobileTabChevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <div id="mobileTabDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden py-1.5 z-50">
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 bg-blue-50 text-blue-600 cursor-pointer" data-tab="quick" onclick="selectMobileTab('quick')">⚡ Accès Rapide</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="dashboard" onclick="selectMobileTab('dashboard')">📊 Tableau de bord</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="fuel-details" onclick="selectMobileTab('fuel-details')">📈 Pleins & Conso</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="expenses-details" onclick="selectMobileTab('expenses-details')">📉 Dépenses</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="benefits" onclick="selectMobileTab('benefits')">💶 Bénéfices</button>
+            <button type="button" class="mobile-tab-item w-full text-left px-4 py-3 text-sm font-semibold flex items-center gap-2 text-slate-700 hover:bg-slate-50 cursor-pointer" data-tab="vehicles" onclick="selectMobileTab('vehicles')">🚘 Véhicules</button>
+          </div>
+        </div>
+
+        <!-- Onglets horizontaux sur grand écran -->
+        <div class="hidden sm:flex gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+          <button type="button" class="tab-btn active border-b-2 border-blue-600 text-blue-600 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="quick" onclick="switchTab('quick')">⚡ Accès Rapide</button>
+          <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Tableau de bord</button>
+          <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="fuel-details" onclick="switchTab('fuel-details')">📈 Pleins & Conso</button>
+          <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="expenses-details" onclick="switchTab('expenses-details')">📉 Dépenses</button>
+          <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="benefits" onclick="switchTab('benefits')">💶 Bénéfices</button>
+          <button type="button" class="tab-btn border-b-2 border-transparent text-slate-500 hover:text-slate-800 px-4 py-3.5 text-sm font-semibold whitespace-nowrap transition cursor-pointer" data-tab="vehicles" onclick="switchTab('vehicles')">🚘 Véhicules</button>
+        </div>
       </div>
     </nav>
 
@@ -901,17 +923,22 @@ function applyLanguageToDOM() {
     else statusEl.textContent = t("savedOk");
   }
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    const map = {
-      quick: "tabQuick",
-      dashboard: "tabDashboard",
-      "fuel-details": "tabFuel",
-      "expenses-details": "tabExpenses",
-      benefits: "tabBenefits",
-      vehicles: "tabVehicles"
-    };
-    if (map[btn.dataset.tab]) btn.textContent = t(map[btn.dataset.tab]);
+  const tabI18nMap = {
+    quick: "tabQuick",
+    dashboard: "tabDashboard",
+    "fuel-details": "tabFuel",
+    "expenses-details": "tabExpenses",
+    benefits: "tabBenefits",
+    vehicles: "tabVehicles"
+  };
+  document.querySelectorAll('.tab-btn, .mobile-tab-item').forEach(btn => {
+    if (tabI18nMap[btn.dataset.tab]) btn.textContent = t(tabI18nMap[btn.dataset.tab]);
   });
+  const activeMobileItem = document.querySelector('.mobile-tab-item.bg-blue-50');
+  const mobileLabel = document.getElementById('mobileActiveTabLabel');
+  if (activeMobileItem && mobileLabel) {
+    mobileLabel.textContent = activeMobileItem.textContent;
+  }
 
   setHtml("unsavedBannerText", t("unsavedBanner"));
   setText("unsavedDownloadBtn", t("downloadJson"));
@@ -4083,6 +4110,31 @@ function editBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMo
 document.getElementById('benefitForm')?.addEventListener('submit', e => { e.preventDefault(); const v = getActiveVehicle(); if (!v || isReadOnlyMode()) return; if (!Array.isArray(v.benefits)) v.benefits = []; const editRaw=document.getElementById('bEditIndex').value, editIdx=editRaw === '' ? -1 : Number(editRaw), bDate=document.getElementById('bDate').value, bAmount=parseFloat(document.getElementById('bAmount').value); if (editIdx >= 0) { const b=v.benefits[editIdx]; if (!b) return; const wasSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !wasSale) return; b.date=bDate; b.amount=bAmount; b.category=wasSale ? 'Vente' : document.getElementById('bCategory').value; if (wasSale) { const sale=(v.expenses||[]).filter(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]; if(sale){sale.date=bDate;sale.cost=bAmount;} v.saleDate=bDate; } } else { if (v.saleDate) return; v.benefits.push({date:bDate,amount:bAmount,category:document.getElementById('bSaleCheck').checked ? 'Vente' : document.getElementById('bCategory').value}); if(document.getElementById('bSaleCheck').checked){ if(!Array.isArray(v.expenses))v.expenses=[]; v.expenses.push({date:bDate,info:'Vente du véhicule',category:'Vente',cost:bAmount,odometer:0}); v.saleDate=bDate; v.soldSnapshot=computeVehicleMetrics(v); } } saveDB(true); closeModal('benefitModal'); refreshAllViews(); showToast(t('benefitSaved'), 'success'); });
 async function deleteBenefit(idx) { const v = getActiveVehicle(); if (!v || isReadOnlyMode() || !v.benefits?.[idx]) return; const b=v.benefits[idx]; const isSale=!!v.saleDate && (v.expenses||[]).some(e=>String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01); if (v.saleDate && !isSale) return; if (!await showConfirmDialog(t('confirmDelBenefit'))) return; v.benefits.splice(idx,1); if(isSale){ v.expenses=(v.expenses||[]).filter(e=>!(String(e.category||categorizeExpense(e.info)).toLowerCase()==='vente' && e.date===b.date && Math.abs(Number(e.cost||0)-Number(b.amount||0))<0.01)); v.saleDate=''; v.soldSnapshot=null; } saveDB(true); refreshAllViews(); showToast(t('benefitDeleted'), 'info'); }
 
+function toggleMobileTabMenu(forceClose = false) {
+  const dropdown = document.getElementById("mobileTabDropdown");
+  const btn = document.getElementById("mobileTabMenuBtn");
+  const chevron = document.getElementById("mobileTabChevron");
+  if (!dropdown || !btn) return;
+  const shouldOpen = forceClose ? false : dropdown.classList.contains("hidden");
+  dropdown.classList.toggle("hidden", !shouldOpen);
+  btn.setAttribute("aria-expanded", String(shouldOpen));
+  if (chevron) chevron.classList.toggle("rotate-180", shouldOpen);
+}
+
+function selectMobileTab(tabName) {
+  toggleMobileTabMenu(true);
+  switchTab(tabName);
+}
+
+document.addEventListener("click", (e) => {
+  const btn = document.getElementById("mobileTabMenuBtn");
+  const dropdown = document.getElementById("mobileTabDropdown");
+  if (!btn || !dropdown || dropdown.classList.contains("hidden")) return;
+  if (!btn.contains(e.target) && !dropdown.contains(e.target)) {
+    toggleMobileTabMenu(true);
+  }
+});
+
 function switchTab(tabName) {
   document.querySelectorAll(".tab-btn").forEach(b => {
     const active = b.dataset.tab === tabName;
@@ -4091,6 +4143,23 @@ function switchTab(tabName) {
     b.classList.toggle("border-transparent", !active);
     b.classList.toggle("text-slate-500", !active);
   });
+  document.querySelectorAll(".mobile-tab-item").forEach(b => {
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle("bg-blue-50", active);
+    b.classList.toggle("text-blue-600", active);
+    b.classList.toggle("text-slate-700", !active);
+    if (active) {
+      const mobileLabel = document.getElementById("mobileActiveTabLabel");
+      if (mobileLabel) mobileLabel.textContent = b.textContent;
+    }
+  });
+  if (tabName === "expense-categories") {
+    const mobileLabel = document.getElementById("mobileActiveTabLabel");
+    if (mobileLabel) mobileLabel.textContent = "🏷️ Catégories (Dépenses)";
+  } else if (tabName === "benefit-categories") {
+    const mobileLabel = document.getElementById("mobileActiveTabLabel");
+    if (mobileLabel) mobileLabel.textContent = "🏷️ Catégories (Bénéfices)";
+  }
   ["quick", "dashboard", "fuel-details", "expenses-details", "expense-categories", "benefits", "benefit-categories", "vehicles"].forEach(tabKey => {
     const el = document.getElementById("tab-" + tabKey);
     if (el) el.classList.toggle("hidden", tabKey !== tabName);
