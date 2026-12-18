@@ -2415,15 +2415,17 @@ function renderFuelDetailsTab() {
     const totalSeasonCost = validPriceKmLogs.reduce((a, x) => a + Number(x.cost || 0), 0);
     const totalSeasonDistance = validPriceKmLogs.reduce((a, x) => a + Number(x.dist || 0), 0);
     const avgPricePerKm = totalSeasonDistance > 0 ? totalSeasonCost / totalSeasonDistance : null;
-    const priceKmText = avgPricePerKm === null ? "—" : `${fmtNum(avgPricePerKm, 3)} ${sym}/km`;
-    const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
+    const priceKmText = avgPricePerKm === null ? "—" : `${fmtNum(avgPricePerKm, 2)}${sym}/km`;
+    const valText = avg === null ? "—" : `${fmtNum(avg, 2)}${consoUnit}`;
     const current = se.key === currentSeasonKey;
-    const matchName = se.name.match(/^([^\\(]+)\\(([^\\)]+)\\)$/);
+    const matchName = se.name.match(/^([^(]+)\(([^)]+)\)$/);
     const seasonLabel = matchName ? matchName[1].trim() : se.name;
     const seasonDate = matchName ? matchName[2].trim() : "";
-    return `<div class="min-w-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-2 py-1.5" : "text-slate-600 px-1.5 py-1"}">
-      <span class="min-w-0 flex items-center gap-1"><span>${se.emoji}</span><span class="font-semibold">${seasonLabel}</span><span class="text-slate-400">(${seasonDate})</span></span>
-      <span class="flex flex-wrap items-center justify-end gap-x-2 tabular-nums text-right"><strong class="text-slate-800">${valText}</strong><span class="text-amber-700 font-semibold">${priceKmText}</span></span>
+    return `<div class="grid grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-x-1.5 text-[10px] tabular-nums ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-2 py-1.5" : "text-slate-600 px-1.5 py-1"}">
+      <span class="text-center">${se.emoji}</span>
+      <span class="min-w-0 whitespace-nowrap"><strong class="font-semibold">${seasonLabel}</strong> <span class="text-slate-400">(${seasonDate})</span></span>
+      <span class="text-amber-700 font-semibold whitespace-nowrap">(${priceKmText})</span>
+      <strong class="text-slate-800 text-right whitespace-nowrap">${valText} (${logs.length})</strong>
     </div>`;
   }).join("");
 
@@ -2886,7 +2888,37 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       console.warn("Complément OSM stations indisponible", e);
     }
     if (!parsed.length) return [];
-    const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.priceNum - b.priceNum);
+    // Déterminer la station la plus proche en voiture, et non à vol d'oiseau.
+    // On interroge OSRM pour les 40 stations les plus proches géographiquement,
+    // puis on classe ces stations selon la distance réelle du trajet routier.
+    const roadCandidates = [...parsed].sort((a, b) => a.dist - b.dist).slice(0, 40);
+    if (roadCandidates.length) {
+      try {
+        const coords = [`${lon},${lat}`, ...roadCandidates.map(x => `${x.lon},${x.lat}`)].join(";");
+        const destinations = roadCandidates.map((_, i) => i + 1).join(";");
+        const tableUrl = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&destinations=${destinations}&annotations=distance`;
+        const tableResp = await fetch(tableUrl);
+        if (tableResp.ok) {
+          const tableData = await tableResp.json();
+          const roadDistances = tableData?.distances?.[0];
+          if (Array.isArray(roadDistances)) {
+            roadCandidates.forEach((item, i) => {
+              const meters = roadDistances[i];
+              if (typeof meters === "number" && Number.isFinite(meters) && meters >= 0) {
+                item.roadDist = meters / 1000;
+              }
+            });
+          }
+        }
+      } catch (e) {
+        console.warn("Calcul des distances routières indisponible, repli sur la distance directe", e);
+      }
+    }
+    const byDist = [...parsed].sort((a, b) => {
+      const da = Number.isFinite(a.roadDist) ? a.roadDist : a.dist;
+      const db = Number.isFinite(b.roadDist) ? b.roadDist : b.dist;
+      return da - db || a.dist - b.dist || a.priceNum - b.priceNum;
+    });
     const byPrice = [...parsed].filter(x => Number.isFinite(x.priceNum) && x.priceNum > 0 && x.priceNum < 900)
       .sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
     const candidates = [];
@@ -2896,7 +2928,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const key = `${item.lat.toFixed(5)}_${item.lon.toFixed(5)}`;
       if (seen.has(key)) return;
       seen.add(key);
-      candidates.push({ ...item, badge, badgeClass });
+      candidates.push({ ...item, dist: Number.isFinite(item.roadDist) ? item.roadDist : item.dist, badge, badgeClass });
     };
     pushUnique(byDist[0], "Plus proche", "bg-blue-100 text-blue-800");
     pushUnique(byPrice[0], "Moins cher", "bg-emerald-100 text-emerald-800");
@@ -2908,22 +2940,8 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       if (candidates.length >= 4) break;
       pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
     }
-    // Distance routière réelle via OSRM (type Waze)
-    await Promise.all(candidates.map(async (item) => {
-      try {
-        const routeUrl = `https://router.project-osrm.org/route/v1/driving/${lon},${lat};${item.lon},${item.lat}?overview=false`;
-        const rResp = await fetch(routeUrl);
-        if (rResp.ok) {
-          const rData = await rResp.json();
-          const meters = rData?.routes?.[0]?.distance;
-          if (typeof meters === "number" && Number.isFinite(meters)) {
-            item.dist = meters / 1000;
-          }
-        }
-      } catch (e) {
-        // Repli haversine déjà présent dans item.dist
-      }
-    }));
+    // La distance affichée pour chaque station retenue est la distance routière
+    // calculée par OSRM. En cas d'indisponibilité, on conserve le repli direct.
     return candidates.slice(0, 4);
   }
 
