@@ -98,10 +98,9 @@
   <!-- ==================== APPLICATION PRINCIPALE ==================== -->
   <div id="appView">
     <!-- Barre supérieure -->
-    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+    <header class="bg-black text-white sticky top-0 z-40 shadow-md" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
       <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="text-xl">🚗</span>
           <select id="vehicleSelect" aria-label="Sélectionner un véhicule"
             class="bg-white/10 text-white border border-white/20 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-400 min-w-[180px]">
           </select>
@@ -110,7 +109,7 @@
 
         <div class="flex flex-col items-end gap-1.5">
           <div class="flex items-center gap-2 flex-wrap justify-end">
-            <span id="oneDriveHeaderStatus" title="État de sauvegarde" class="cursor-default text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full font-medium">👁️ Mode démo (lecture seule)</span>
+            
             <button type="button" id="profileHeaderBtn" onclick="handleHeaderAccountClick()" title="Mon profil / Connexion Google" aria-label="Mon profil"
               class="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition cursor-pointer">
               <img id="headerProfileAvatar" src="" alt="Avatar" class="hidden w-6 h-6 rounded-full object-cover border border-white/30" />
@@ -1857,10 +1856,10 @@ function refreshAllViews() {
     </div>
     <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Distance</div>
-      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span class="text-2xl font-bold text-indigo-600">${fmtNum(m.totalKmDriven, 0)}km</span>
-        <span class="text-slate-300 font-bold">•</span>
-        <span class="text-2xl font-bold text-slate-900">${fmtNum(m.currentOdometer, 0)} km</span>
+      <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+        <span class="text-2xl font-bold text-rose-500">${fmtNum(m.totalKmDriven, 0)}km</span>
+        <span class="text-lg font-medium text-slate-500">sur</span>
+        <span class="text-2xl font-bold text-slate-900">${fmtNum(m.currentOdometer, 0)}km</span>
       </div>
       <div class="text-xs text-slate-500 mt-1.5 leading-relaxed">${yearlyDistancesHtml}</div>
     </div>
@@ -2414,9 +2413,17 @@ function renderFuelDetailsTab() {
   const seasonsLinesHtml = seasons.map(se => {
     const logs = m.calculationFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && getSeasonKeyForDateStr(x.date) === se.key);
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
-    const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
+    const validPriceKmLogs = logs.filter(x => x.dist > 0 && x.cost > 0);
+    const avgPricePerKm = validPriceKmLogs.length
+      ? validPriceKmLogs.reduce((a, x) => a + (x.cost / x.dist), 0) / validPriceKmLogs.length
+      : null;
+    const priceKmText = avgPricePerKm === null ? "" : `(${fmtNum(avgPricePerKm, 2)}${sym}/km)`;
+    const valText = avg === null ? "—" : `${fmtNum(avg, 2)}${consoUnit} (${logs.length})`;
     const current = se.key === currentSeasonKey;
-    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600"} flex items-center justify-between gap-1 whitespace-nowrap"><span class="inline-flex items-center gap-1"><span class="w-4 text-center">${se.emoji}</span><span>${se.name}</span></span><span class="text-slate-800 tabular-nums text-right">${valText}</span></div>`;
+    const matchName = se.name.match(/^([^\(]+)\(([^\)]+)\)$/);
+    const seasonLabel = matchName ? matchName[1].trim() : se.name;
+    const seasonDate = matchName ? `(${matchName[2].trim()})` : "";
+    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600 px-1.5 py-0.5"} grid grid-cols-[18px_68px_82px_1fr_auto] items-center gap-1 whitespace-nowrap"><span class="text-center">${se.emoji}</span><span class="font-medium truncate">${seasonLabel}</span><span class="tabular-nums text-slate-500">${seasonDate}</span><span class="tabular-nums text-amber-700 font-medium">${priceKmText}</span><span class="text-slate-800 tabular-nums text-right font-semibold">${valText}</span></div>`;
   }).join("");
 
   document.getElementById("fuelDetailsKpis").innerHTML = `
@@ -2624,48 +2631,55 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     return;
   }
 
-  const hasValidPrices = fuelItems.length >= 2 &&
-    Number.isFinite(fuelItems[0].priceNum) && fuelItems[0].priceNum > 0 && fuelItems[0].priceNum < 900 &&
-    Number.isFinite(fuelItems[1].priceNum) && fuelItems[1].priceNum > 0 && fuelItems[1].priceNum < 900;
-  const diff20L = hasValidPrices ? (fuelItems[0].priceNum - fuelItems[1].priceNum) * 20 : null;
-  const isSamePrice = diff20L !== null && Math.abs(diff20L) < 0.005;
+  if (!fuelItems || !fuelItems.length) {
+    fuelBox.innerHTML = `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 5 km.</div>`;
+    return;
+  }
 
-  const renderRow = (item, idx, kindLabel, defaultBadge, defaultBadgeClass, defaultPriceColor) => {
-    const badge = item.badge || defaultBadge;
-    const badgeClass = item.badgeClass || defaultBadgeClass;
+  // Tri par distance croissante puis prix carburant croissant
+  const sortedItems = [...fuelItems].sort((a, b) => (a.dist - b.dist) || ((a.priceNum || 999) - (b.priceNum || 999)));
+
+  const minDist = Math.min(...sortedItems.map(x => Number(x.dist) || 9999));
+  const validPrices = sortedItems.map(x => Number(x.priceNum)).filter(p => Number.isFinite(p) && p > 0 && p < 900);
+  const minPrice = validPrices.length ? Math.min(...validPrices) : null;
+
+  const renderRow = (item) => {
+    const isClosest = Math.abs((Number(item.dist) || 9999) - minDist) < 0.001;
+    const isCheapest = minPrice !== null && Number.isFinite(item.priceNum) && Math.abs(item.priceNum - minPrice) < 0.0005;
+
+    const rawName = (item.name || item.address || "Station").trim();
+    const label = rawName.length > 18 ? rawName.slice(0, 17) + "…" : rawName;
+
+    const rowBgClass = isCheapest ? "bg-emerald-100/80 rounded-md" : (isClosest ? "bg-blue-100/80 rounded-md" : "");
+    const btnClass = isCheapest ? "text-emerald-900" : (isClosest ? "text-blue-900" : "text-slate-800");
+
     const latArg = typeof item.lat === "number" ? item.lat : "null";
     const lonArg = typeof item.lon === "number" ? item.lon : "null";
-    const fallbackArg = safeInlineJsString(item.address || item.name || kindLabel);
-    const badgeArg = safeInlineJsString(badge);
-    const kindArg = safeInlineJsString(kindLabel);
+    const fallbackArg = safeInlineJsString(item.address || item.name || "Carburant");
+    const badgeArg = safeInlineJsString(label);
+    const kindArg = safeInlineJsString("Carburant");
 
     let diffHtml = "";
-    if (diff20L !== null) {
-      const absDiff = Math.abs(diff20L).toFixed(2);
-      if (isSamePrice) {
-        if (idx === 0) {
-          diffHtml = `<span class="text-red-600 font-bold">(+${absDiff} €)</span>`;
-        }
-      } else if (idx === 0) {
-        diffHtml = `<span class="text-red-600 font-bold">(+${absDiff} €)</span>`;
+    if (!isCheapest && minPrice !== null && Number.isFinite(item.priceNum) && item.priceNum > 0 && item.priceNum < 900) {
+      const diff20L = (item.priceNum - minPrice) * 20;
+      if (diff20L > 0.004) {
+        diffHtml = `<span class="text-red-600 font-bold">(+${diff20L.toFixed(2)} €)</span>`;
       }
     }
 
     return `
-      <div class="grid grid-cols-[96px_1fr_56px_74px] items-center gap-2 px-1 py-1">
+      <div class="grid grid-cols-[1fr_76px_54px_74px] items-center gap-2 px-2 py-1 ${rowBgClass}">
         <button type="button" onclick="openNavChooser(${badgeArg}, ${kindArg}, ${latArg}, ${lonArg}, ${fallbackArg})"
-          class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] font-bold ${badgeClass} hover:opacity-85 underline decoration-dotted cursor-pointer whitespace-nowrap">
-          <span>${escapeHtml(badge)}</span>
+          class="text-left text-[11px] font-bold ${btnClass} hover:opacity-80 underline decoration-dotted cursor-pointer truncate">
+          <span>${escapeHtml(label)}</span>
         </button>
-        <strong class="${defaultPriceColor} tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
-        <span class="text-slate-500 tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
+        <strong class="text-amber-700 tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
+        <span class="text-slate-600 tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
         <span class="tabular-nums text-right whitespace-nowrap">${diffHtml}</span>
       </div>`;
   };
 
-  fuelBox.innerHTML = fuelItems.length
-    ? fuelItems.map((item, idx) => renderRow(item, idx, "Carburant", "Plus proche", "bg-blue-100 text-blue-800", "text-amber-700")).join("")
-    : `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 5 km.</div>`;
+  fuelBox.innerHTML = sortedItems.map(item => renderRow(item)).join("");
 }
 
 
