@@ -2633,22 +2633,46 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     return;
   }
 
-  // Tri par distance croissante puis prix carburant croissant
-  const sortedItems = [...fuelItems].sort((a, b) => (a.dist - b.dist) || ((a.priceNum || 999) - (b.priceNum || 999)));
+  const v = getActiveVehicle();
+  const m = v ? computeVehicleMetrics(v) : null;
+  const avgCostPerKm = m && Number.isFinite(m.fuelCostPerKm) ? m.fuelCostPerKm : 0;
 
-  const minDist = Math.min(...sortedItems.map(x => Number(x.dist) || 9999));
-  const validPrices = sortedItems.map(x => Number(x.priceNum)).filter(p => Number.isFinite(p) && p > 0 && p < 900);
-  const minPrice = validPrices.length ? Math.min(...validPrices) : null;
+  // 1) Calcul du coût réel en euros pour chaque station (plein 20 L + trajet)
+  const enrichedItems = fuelItems.map(item => {
+    const priceNum = Number(item.priceNum);
+    const dist = Number(item.dist) || 0;
+    const hasValidPrice = Number.isFinite(priceNum) && priceNum > 0 && priceNum < 900;
+    const totalCost = hasValidPrice
+      ? (priceNum * 20) + (dist * avgCostPerKm)
+      : Infinity;
+    return { ...item, dist, priceNum, hasValidPrice, totalCost };
+  });
+
+  // 2) Tri par montant total croissant, puis distance croissante, puis prix carburant croissant
+  const sortedItems = [...enrichedItems].sort((a, b) =>
+    (a.totalCost - b.totalCost) ||
+    (a.dist - b.dist) ||
+    ((a.priceNum || 999) - (b.priceNum || 999))
+  );
+
+  const minDist = Math.min(...sortedItems.map(x => x.dist || 9999));
+  const validCosts = sortedItems.map(x => x.totalCost).filter(c => Number.isFinite(c));
+  const minTotalCost = validCosts.length ? Math.min(...validCosts) : null;
 
   const renderRow = (item) => {
-    const isClosest = Math.abs((Number(item.dist) || 9999) - minDist) < 0.001;
-    const isCheapest = minPrice !== null && Number.isFinite(item.priceNum) && Math.abs(item.priceNum - minPrice) < 0.0005;
+    const isClosest = Math.abs(item.dist - minDist) < 0.001;
+    // Surlignage en vert pastel sur la ligne dont le coût calculé en euros est le plus bas
+    const isBestTotalCost = minTotalCost !== null && Number.isFinite(item.totalCost) && Math.abs(item.totalCost - minTotalCost) < 0.004;
 
     const rawName = (item.name || item.address || "Station").trim();
-    const label = rawName.length > 18 ? rawName.slice(0, 17) + "…" : rawName;
+    const label = rawName.length > 26 ? rawName.slice(0, 25) + "…" : rawName;
 
-    const rowBgClass = isCheapest ? "bg-emerald-100/80 rounded-md" : (isClosest ? "bg-blue-100/80 rounded-md" : "");
-    const btnClass = isCheapest ? "text-emerald-900" : (isClosest ? "text-blue-900" : "text-slate-800");
+    const rowBgClass = isBestTotalCost
+      ? "bg-emerald-100/80 rounded-md"
+      : (isClosest ? "bg-blue-100/80 rounded-md" : "");
+    const btnClass = isBestTotalCost
+      ? "text-emerald-900"
+      : (isClosest ? "text-blue-900" : "text-slate-800");
 
     const latArg = typeof item.lat === "number" ? item.lat : "null";
     const lonArg = typeof item.lon === "number" ? item.lon : "null";
@@ -2657,26 +2681,21 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     const kindArg = safeInlineJsString("Carburant");
 
     let diffHtml = "";
-    if (minPrice !== null && Number.isFinite(item.priceNum) && item.priceNum > 0 && item.priceNum < 900) {
-      const v = getActiveVehicle();
-      const m = v ? computeVehicleMetrics(v) : null;
-      const avgCostPerKm = m && Number.isFinite(m.fuelCostPerKm) ? m.fuelCostPerKm : 0;
-      const fuelDiff = (item.priceNum - minPrice) * 20;
-      const travelCost = (Number(item.dist) || 0) * avgCostPerKm;
-      const totalDiff = fuelDiff + travelCost;
+    if (minTotalCost !== null && Number.isFinite(item.totalCost)) {
+      const totalDiff = item.totalCost - minTotalCost;
       if (totalDiff > 0.004) {
-        diffHtml = `<span class="text-red-600 font-bold">(+${totalDiff.toFixed(2)} €)</span>`;
+        diffHtml = `<span class="text-red-600 font-bold text-[10px]">(+${totalDiff.toFixed(2)}€)</span>`;
       }
     }
 
     return `
-      <div class="grid grid-cols-[1fr_76px_54px_74px] items-center gap-2 px-2 py-1 ${rowBgClass}">
+      <div class="grid grid-cols-[1fr_64px_46px_64px] items-center gap-1 px-1.5 py-1 ${rowBgClass}">
         <button type="button" onclick="openNavChooser(${badgeArg}, ${kindArg}, ${latArg}, ${lonArg}, ${fallbackArg})"
-          class="text-left text-[11px] font-bold ${btnClass} hover:opacity-80 underline decoration-dotted cursor-pointer truncate">
+          class="text-left text-[11px] font-bold ${btnClass} hover:opacity-80 underline decoration-dotted cursor-pointer truncate min-w-0">
           <span>${escapeHtml(label)}</span>
         </button>
-        <strong class="text-amber-700 tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
-        <span class="text-slate-600 tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
+        <strong class="text-amber-700 text-[11px] tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
+        <span class="text-slate-600 text-[11px] tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
         <span class="tabular-nums text-right whitespace-nowrap">${diffHtml}</span>
       </div>`;
   };
