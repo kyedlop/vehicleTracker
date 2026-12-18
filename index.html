@@ -128,9 +128,11 @@
     <!-- Contenu principal -->
     <main class="max-w-7xl mx-auto px-4 py-5">
       
-        <button type="button" onclick="openVehicleModal()" class="mb-4 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
-          Se connecter
-        </button>
+      <div id="demoReadOnlyBanner" class="hidden mb-4"></div>
+      <button id="guestConnectBtn" type="button" onclick="handleHeaderAccountClick()"
+        class="mb-4 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
+        Se connecter
+      </button>
       
       <!-- Bandeau de synchronisation -->
       <div id="unsavedBanner" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
@@ -1194,14 +1196,16 @@ function updateReadOnlyUIState() {
   const activeVeh = getActiveVehicle();
   const demoReadOnly = guest || Boolean(activeVeh && activeVeh.isDemo === true);
 
+  const guestConnectBtn = document.getElementById("guestConnectBtn");
+  if (guestConnectBtn) {
+    guestConnectBtn.classList.toggle("hidden", !guest);
+  }
+
   const banner = document.getElementById("demoReadOnlyBanner");
   if (banner) {
     if (guest) {
-      banner.classList.remove("hidden");
-      banner.innerHTML = `
-        <button type="button" onclick="openVehicleModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
-          Se connecter
-        </button>`;
+      banner.classList.add("hidden");
+      banner.innerHTML = "";
     } else if (activeVeh && activeVeh.isDemo === true) {
       banner.classList.remove("hidden");
       banner.innerHTML = `<span>👁️ <strong>Démo (lecture seule)</strong> : vous consultez la démo tout en gardant accès à vos véhicules.</span>
