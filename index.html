@@ -2418,9 +2418,9 @@ function renderFuelDetailsTab() {
     if (avg === null || !rankedSeasonValues.length) return "bg-slate-100 text-slate-700";
     const rank = rankedSeasonValues.indexOf(avg);
     const count = rankedSeasonValues.length;
-    if (count === 1 || rank === count - 1) return "bg-rose-100 text-rose-800"; // consommation la plus élevée
-    if (rank === 0) return "bg-emerald-100 text-emerald-800"; // consommation la plus faible
-    return rank === 1 ? "bg-orange-100 text-orange-800" : "bg-amber-100 text-amber-900";
+    if (count === 1 || rank === count - 1) return "text-rose-700"; // consommation la plus élevée
+    if (rank === 0) return "text-emerald-700"; // consommation la plus faible
+    return rank === 1 ? "text-orange-700" : "text-orange-400";
   };
   const seasonsLinesHtml = seasonStats.map(se => {
     const current = se.key === currentSeasonKey;
@@ -2429,7 +2429,7 @@ function renderFuelDetailsTab() {
     return `<div class="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2 text-[10px] tabular-nums ${current ? "bg-blue-50 ring-1 ring-blue-200 rounded-md px-2 py-1.5" : "px-1.5 py-1"}">
       <span class="text-center">${se.emoji}</span>
       <span class="min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"><strong class="font-semibold text-slate-700">${se.seasonLabel}</strong><span class="text-slate-400 text-right whitespace-nowrap">${se.seasonDate}</span></span>
-      <strong class="rounded-md px-2 py-1 text-right whitespace-nowrap ${valueColor}">${valText} (${se.logs.length})</strong>
+      <strong class="text-right whitespace-nowrap ${valueColor}">${valText} (${se.logs.length})</strong>
     </div>`;
   }).join("");
 
@@ -2639,7 +2639,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
   }
 
   if (!fuelItems || !fuelItems.length) {
-    fuelBox.innerHTML = `<div class="text-slate-400 italic">Aucune station trouvée dans un rayon de 10 km.</div>`;
+    fuelBox.innerHTML = `<div class="text-slate-400 italic">Aucune station ouverte trouvée jusqu’à 50 km.</div><div class="text-[10px] text-slate-400 pt-1"><a class="underline decoration-dotted" href="https://www.viamichelin.fr/cartes-plans/stations-service/france/grand_est/marne/reims-51100" target="_blank" rel="noopener noreferrer">Consulter ViaMichelin – stations de Reims</a></div>`;
     return;
   }
 
@@ -2730,7 +2730,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
       </div>`;
   };
 
-  fuelBox.innerHTML = sortedItems.map(item => renderRow(item)).join("");
+  fuelBox.innerHTML = sortedItems.map(item => renderRow(item)).join("") + `<div class="text-[10px] text-slate-400 pt-1"><a class="underline decoration-dotted" href="https://www.viamichelin.fr/cartes-plans/stations-service/france/grand_est/marne/reims-51100" target="_blank" rel="noopener noreferrer">Consulter aussi ViaMichelin – stations de Reims</a></div>`;
 }
 
 
@@ -2827,28 +2827,103 @@ async function fetchOverpassNearby(lat, lon, queryFilter, radiusMeters = 5000) {
   return Array.isArray(data?.elements) ? data.elements : [];
 }
 
+function stationIsOpenFromOfficial(record, now = new Date()) {
+  const auto24 = String(record?.horaires_automate_24_24 || "").toLowerCase();
+  if (["oui", "1", "true", "yes"].includes(auto24)) return true;
+  let schedule = record?.horaires;
+  if (typeof schedule === "string") {
+    try { schedule = JSON.parse(schedule); } catch { schedule = null; }
+  }
+  const days = schedule?.jour || schedule?.jours || [];
+  const dayId = now.getDay() === 0 ? 7 : now.getDay();
+  const today = Array.isArray(days) ? days.find(d => Number(d?.["@id"] ?? d?.id) === dayId) : null;
+  if (today) {
+    if (String(today?.["@ferme"] ?? today?.ferme ?? "").toLowerCase() === "1") return false;
+    let hours = today?.horaire || today?.horaires || [];
+    if (!Array.isArray(hours)) hours = [hours];
+    const current = now.getHours() * 60 + now.getMinutes();
+    for (const h of hours) {
+      const open = String(h?.["@ouverture"] ?? h?.ouverture ?? "").replace(".", ":");
+      const close = String(h?.["@fermeture"] ?? h?.fermeture ?? "").replace(".", ":");
+      const toMin = value => {
+        const m = value.match(/^(\d{1,2}):(\d{2})$/);
+        return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+      };
+      const a = toMin(open), b = toMin(close);
+      if (a !== null && b !== null && (a <= b ? current >= a && current < b : current >= a || current < b)) return true;
+    }
+    return false;
+  }
+  // Repli sur le champ synthétique horaires_jour lorsqu'il est fourni par l'API.
+  const summary = String(record?.horaires_jour || "");
+  const dayNames = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+  const todayName = dayNames[now.getDay()];
+  const escaped = todayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = summary.match(new RegExp(escaped + "\\s*([0-2]?\\d[.:][0-5]\\d)\\s*[-–]\\s*([0-2]?\\d[.:][0-5]\\d)", "i"));
+  if (match) {
+    const toMin = value => { const parts = value.replace(".", ":").split(":").map(Number); return parts[0] * 60 + parts[1]; };
+    const current = now.getHours() * 60 + now.getMinutes();
+    const a = toMin(match[1]), b = toMin(match[2]);
+    return a <= b ? current >= a && current < b : current >= a || current < b;
+  }
+  return false;
+}
+
+function stationIsOpenFromOsm(tags, now = new Date()) {
+  const raw = String(tags?.opening_hours || "").trim();
+  if (!raw) return false; // sans horaires fiables, ne pas annoncer la station comme ouverte
+  if (/^(24\/7|Mo-Su\s*00:00-24:00)$/i.test(raw)) return true;
+  const dayCodes = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const todayCode = dayCodes[now.getDay()];
+  const current = now.getHours() * 60 + now.getMinutes();
+  const parseDay = code => dayCodes.indexOf(code);
+  for (const rule of raw.split(";").map(x => x.trim())) {
+    const m = rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su))*)\s+(.+)$/i);
+    if (!m) continue;
+    const tokens = m[1].split(",");
+    const active = tokens.some(token => {
+      const pair = token.split("-");
+      if (pair.length === 1) return pair[0] === todayCode;
+      const a = parseDay(pair[0]), b = parseDay(pair[1]), d = now.getDay();
+      return a <= b ? d >= a && d <= b : d >= a || d <= b;
+    });
+    if (!active) continue;
+    for (const span of m[2].split(",")) {
+      const hm = span.match(/(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})/);
+      if (!hm) continue;
+      const a = Number(hm[1]) * 60 + Number(hm[2]);
+      const b = Number(hm[3]) * 60 + Number(hm[4]);
+      if (a <= b ? current >= a && current < b : current >= a || current < b) return true;
+    }
+  }
+  return false;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { return await fetch(url, { ...options, signal: controller.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
-  const RADIUS_KM = 10;
-  const RADIUS_M = RADIUS_KM * 1000;
+  const MAX_RADIUS_KM = 50;
   const parsed = [];
-  const coordKey = (item) => `${Number(item.lat).toFixed(5)}_${Number(item.lon).toFixed(5)}`;
+  const coordKey = item => `${Number(item.lat).toFixed(5)}_${Number(item.lon).toFixed(5)}`;
   const knownCoords = new Set();
-  const addStation = (item) => {
-    if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon)) return;
+  const addStation = item => {
+    if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon) || !item.isOpen) return;
     const dist = haversineKm(lat, lon, item.lat, item.lon);
-    if (dist > RADIUS_KM) return;
+    if (dist > item.radiusKm) return;
     const key = coordKey(item);
     if (knownCoords.has(key)) {
       const existing = parsed.find(x => coordKey(x) === key);
       if (existing) {
         if ((!existing.name || existing.name === existing.address || existing.name === "Station-service") && item.name) existing.name = item.name;
-        if ((!existing.address || existing.address === existing.name) && item.address) existing.address = item.address;
-        if (item.isLeclerc) existing.isLeclerc = true;
         if ((!Number.isFinite(existing.priceNum) || existing.priceNum >= 900) && Number.isFinite(item.priceNum) && item.priceNum < 900) {
-          existing.priceNum = item.priceNum;
-          existing.price = item.price;
-          existing.majDate = item.majDate || existing.majDate;
+          existing.priceNum = item.priceNum; existing.price = item.price; existing.majDate = item.majDate || existing.majDate;
         }
+        if (item.isLeclerc) existing.isLeclerc = true;
       }
       return;
     }
@@ -2856,140 +2931,99 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     parsed.push({ ...item, dist });
   };
 
-  // 1) Base officielle française : on conserve aussi les stations sans prix connu.
-  if (countryCode === "FR") {
-    try {
-      const fInfo = detectFuelFieldForVehicle(v);
-      const where = `within_distance(geom, geom'POINT(${lon} ${lat})', ${RADIUS_KM}km)`;
-      const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`API officielle HTTP ${resp.status}`);
-      const data = await resp.json();
-      for (const r of (Array.isArray(data?.results) ? data.results : [])) {
-        const pLat = Number(r?.geom?.lat), pLon = Number(r?.geom?.lon);
-        if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) continue;
-        let rawPrice = r[fInfo.priceKey];
-        let usedLabel = fInfo.label;
-        if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) {
-          rawPrice = r[fInfo.fallbackKey];
-          usedLabel = "E10";
-        }
-        const parsedPrice = Number(rawPrice);
-        const hasPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0;
-        const priceNum = hasPrice ? parsedPrice : 999;
-        const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-        const label = r.enseigne || r.marque || r.nom || r.ville || address;
-        const rawMaj = r[usedLabel === "E10" ? "e10_maj" : (fInfo.priceKey.replace("_prix", "_maj"))] || r.e10_maj || r.sp95_maj || r.sp98_maj || r.gazole_maj || "";
-        let majDate = "";
-        if (rawMaj) {
-          const dt = new Date(rawMaj);
-          if (!Number.isNaN(dt.getTime())) majDate = `${String(dt.getDate()).padStart(2, "0")}.${String(dt.getMonth() + 1).padStart(2, "0")}.${dt.getFullYear()}`;
-        }
-        addStation({ name: label, address, lat: pLat, lon: pLon, priceNum, price: hasPrice ? `${priceNum.toFixed(3)} €/L` : "Prix N/D", majDate, source: "Données officielles" });
-      }
-    } catch (e) {
-      console.warn("Base officielle des carburants indisponible ; poursuite avec OpenStreetMap.", e);
-    }
-  }
+  // Recherche progressive : on élargit uniquement si aucun point ouvert n'est trouvé.
+  for (let radiusKm = 5; radiusKm <= MAX_RADIUS_KM; radiusKm += 5) {
+    const radiusM = radiusKm * 1000;
+    const beforeCount = parsed.length;
 
-  // 2) OpenStreetMap : requête volontairement simple pour éviter qu'un filtre
-  // de marque mal interprété fasse échouer toute la recherche.
-  // Plusieurs instances publiques sont essayées successivement en cas de panne.
-  const queries = [
-    `[out:json][timeout:20];(nwr(around:${RADIUS_M},${lat},${lon})[amenity=fuel];nwr(around:${RADIUS_M},${lat},${lon})[brand~"leclerc",i];nwr(around:${RADIUS_M},${lat},${lon})[name~"leclerc",i];nwr(around:${RADIUS_M},${lat},${lon})[operator~"leclerc",i];);out center;`,
-    // Requête de secours ultra-simple : toutes les stations-service OSM.
-    `[out:json][timeout:20];nwr(around:${RADIUS_M},${lat},${lon})[amenity=fuel];out center;`
-  ];
-  const overpassEndpoints = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter"
-  ];
-  let osmElements = [];
-  for (const query of queries) {
-    for (const endpoint of overpassEndpoints) {
+    if (countryCode === "FR") {
       try {
-        const osmResp = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-          body: "data=" + encodeURIComponent(query)
-        });
-        if (!osmResp.ok) throw new Error(`Overpass HTTP ${osmResp.status}`);
-        const osmData = await osmResp.json();
-        if (!Array.isArray(osmData?.elements)) throw new Error("Réponse Overpass invalide");
-        osmElements = osmData.elements;
-        if (osmElements.length) break;
-      } catch (e) {
-        console.warn(`Recherche OpenStreetMap indisponible (${endpoint}).`, e);
-      }
+        const fInfo = detectFuelFieldForVehicle(v);
+        const where = `within_distance(geom, geom'POINT(${lon} ${lat})', ${radiusKm}km)`;
+        const url = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?where=${encodeURIComponent(where)}&limit=100`;
+        const resp = await fetchWithTimeout(url, {}, 12000);
+        if (!resp.ok) throw new Error(`API officielle HTTP ${resp.status}`);
+        const data = await resp.json();
+        for (const r of (Array.isArray(data?.results) ? data.results : [])) {
+          if (!stationIsOpenFromOfficial(r)) continue;
+          const pLat = Number(r?.geom?.lat), pLon = Number(r?.geom?.lon);
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) continue;
+          let rawPrice = r[fInfo.priceKey], usedLabel = fInfo.label;
+          if ((rawPrice === null || rawPrice === undefined || rawPrice === "") && fInfo.fallbackKey) { rawPrice = r[fInfo.fallbackKey]; usedLabel = "E10"; }
+          const parsedPrice = Number(rawPrice);
+          const hasPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0;
+          const priceNum = hasPrice ? parsedPrice : 999;
+          const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
+          const label = r.enseigne || r.marque || r.nom || r.ville || address;
+          const rawMaj = r[usedLabel === "E10" ? "e10_maj" : (fInfo.priceKey.replace("_prix", "_maj"))] || r.e10_maj || r.sp95_maj || r.sp98_maj || r.gazole_maj || "";
+          let majDate = "";
+          if (rawMaj) { const dt = new Date(rawMaj); if (!Number.isNaN(dt.getTime())) majDate = `${String(dt.getDate()).padStart(2,"0")}.${String(dt.getMonth()+1).padStart(2,"0")}.${dt.getFullYear()}`; }
+          addStation({ name: label, address, lat: pLat, lon: pLon, priceNum, price: hasPrice ? `${priceNum.toFixed(3)} €/L` : "Prix N/D", majDate, source: "Données officielles", isOpen: true, radiusKm, isLeclerc: /leclerc/i.test(`${label} ${address}`) });
+        }
+      } catch (e) { console.warn(`Base officielle indisponible à ${radiusKm} km.`, e); }
     }
-    if (osmElements.length) break;
-  }
-  for (const el of osmElements) {
-    const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
-    const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
-    if (typeof pLat !== "number" || typeof pLon !== "number") continue;
-    const tags = el.tags || {};
-    const brandText = [tags.brand, tags.operator, tags.name].filter(Boolean).join(" ");
-    const isLeclerc = /leclerc/i.test(brandText);
-    const name = tags.brand || tags.name || tags.operator || (isLeclerc ? "E.Leclerc" : "Station-service");
-    const address = [tags["addr:street"], tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ") || name;
-    addStation({ name, address, lat: pLat, lon: pLon, priceNum: 999, price: "Prix N/D", majDate: "", source: "OpenStreetMap", isLeclerc });
+
+    // OSM complète les coordonnées et les horaires, mais seules les stations
+    // explicitement ouvertes selon opening_hours sont retenues.
+    const query = `[out:json][timeout:15];nwr(around:${radiusM},${lat},${lon})[amenity=fuel];out center;`;
+    const endpoints = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+    let osmElements = [];
+    for (const endpoint of endpoints) {
+      try {
+        const resp = await fetchWithTimeout(endpoint, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "data=" + encodeURIComponent(query) }, 12000);
+        if (!resp.ok) throw new Error(`Overpass HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!Array.isArray(data?.elements)) throw new Error("Réponse Overpass invalide");
+        osmElements = data.elements;
+        if (osmElements.length) break;
+      } catch (e) { console.warn(`Overpass indisponible (${endpoint}).`, e); }
+    }
+    for (const el of osmElements) {
+      const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
+      const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
+      if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+      const tags = el.tags || {};
+      if (!stationIsOpenFromOsm(tags)) continue;
+      const brandText = [tags.brand, tags.operator, tags.name].filter(Boolean).join(" ");
+      const isLeclerc = /leclerc/i.test(brandText);
+      const name = tags.brand || tags.name || tags.operator || "Station-service";
+      const address = [tags["addr:street"], tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ") || name;
+      addStation({ name, address, lat: pLat, lon: pLon, priceNum: 999, price: "Prix N/D", majDate: "", source: "OpenStreetMap", isLeclerc, isOpen: true, radiusKm });
+    }
+
+    if (parsed.length > beforeCount) break;
   }
 
   if (!parsed.length) return [];
-
-  // 3) Distances routières OSRM pour les stations les plus proches à vol d'oiseau
-  // et toutes les stations E.Leclerc. Si OSRM échoue, repli sur la distance directe.
-  const nearestGeo = [...parsed].sort((a, b) => a.dist - b.dist).slice(0, 85);
+  const nearestGeo = [...parsed].sort((a,b) => a.dist-b.dist).slice(0,85);
   const leclercStations = parsed.filter(x => x.isLeclerc || /leclerc/i.test(`${x.name} ${x.address}`));
   const routeMap = new Map();
   [...nearestGeo, ...leclercStations].forEach(item => routeMap.set(coordKey(item), item));
-  const roadCandidates = [...routeMap.values()].slice(0, 95);
+  const roadCandidates = [...routeMap.values()].slice(0,95);
   if (roadCandidates.length) {
     try {
       const coords = [`${lon},${lat}`, ...roadCandidates.map(x => `${x.lon},${x.lat}`)].join(";");
-      const destinations = roadCandidates.map((_, i) => i + 1).join(";");
-      const tableUrl = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&destinations=${destinations}&annotations=distance`;
-      const tableResp = await fetch(tableUrl);
-      if (!tableResp.ok) throw new Error(`OSRM HTTP ${tableResp.status}`);
-      const tableData = await tableResp.json();
-      const roadDistances = tableData?.distances?.[0];
-      if (Array.isArray(roadDistances)) roadCandidates.forEach((item, i) => {
-        const meters = roadDistances[i];
-        if (typeof meters === "number" && Number.isFinite(meters) && meters >= 0) item.roadDist = meters / 1000;
-      });
-    } catch (e) {
-      console.warn("OSRM indisponible ; classement provisoire par distance directe.", e);
-    }
+      const destinations = roadCandidates.map((_,i) => i+1).join(";");
+      const url = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&destinations=${destinations}&annotations=distance`;
+      const resp = await fetchWithTimeout(url, {}, 10000);
+      if (!resp.ok) throw new Error(`OSRM HTTP ${resp.status}`);
+      const data = await resp.json();
+      const distances = data?.distances?.[0];
+      if (Array.isArray(distances)) roadCandidates.forEach((item,i) => { if (typeof distances[i] === "number" && Number.isFinite(distances[i])) item.roadDist = distances[i]/1000; });
+    } catch (e) { console.warn("OSRM indisponible ; classement par distance directe.", e); }
   }
-
   const roadDistance = item => Number.isFinite(item.roadDist) ? item.roadDist : item.dist;
-  const byDist = [...parsed].sort((a, b) => roadDistance(a) - roadDistance(b) || a.dist - b.dist);
-  const byPrice = [...parsed].filter(x => Number.isFinite(x.priceNum) && x.priceNum > 0 && x.priceNum < 900)
-    .sort((a, b) => a.priceNum - b.priceNum || roadDistance(a) - roadDistance(b));
-  const byLeclerc = [...leclercStations].sort((a, b) => roadDistance(a) - roadDistance(b));
-  const candidates = [];
-  const seen = new Set();
-  const pushUnique = (item, badge, badgeClass) => {
-    if (!item) return;
-    const key = coordKey(item);
-    if (seen.has(key)) return;
-    seen.add(key);
-    candidates.push({ ...item, dist: roadDistance(item), badge, badgeClass });
-  };
+  const byDist = [...parsed].sort((a,b) => roadDistance(a)-roadDistance(b) || a.dist-b.dist);
+  const byPrice = [...parsed].filter(x => Number.isFinite(x.priceNum) && x.priceNum > 0 && x.priceNum < 900).sort((a,b) => a.priceNum-b.priceNum || roadDistance(a)-roadDistance(b));
+  const byLeclerc = [...leclercStations].sort((a,b) => roadDistance(a)-roadDistance(b));
+  const candidates = [], seen = new Set();
+  const pushUnique = (item,badge,badgeClass) => { if (!item) return; const key=coordKey(item); if (seen.has(key)) return; seen.add(key); candidates.push({...item,dist:roadDistance(item),badge,badgeClass}); };
   pushUnique(byDist[0], "Plus proche", "bg-blue-100 text-blue-800");
   pushUnique(byPrice[0], "Moins cher", "bg-emerald-100 text-emerald-800");
   pushUnique(byLeclerc[0], "E.Leclerc", "bg-amber-100 text-amber-800");
-  for (const item of byDist) {
-    if (candidates.length >= 4) break;
-    pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
-  }
-  for (const item of byPrice) {
-    if (candidates.length >= 4) break;
-    pushUnique(item, item.name ? item.name.slice(0, 14) : "Station", "bg-slate-100 text-slate-700");
-  }
-  return candidates.slice(0, 4);
+  for (const item of byDist) { if (candidates.length>=4) break; pushUnique(item,item.name?item.name.slice(0,14):"Station","bg-slate-100 text-slate-700"); }
+  for (const item of byPrice) { if (candidates.length>=4) break; pushUnique(item,item.name?item.name.slice(0,14):"Station","bg-slate-100 text-slate-700"); }
+  return candidates.slice(0,4);
 }
 async function fetchNearbyElecStations(lat, lon, countryCode) {
   const RADIUS_KM = 5;
@@ -3142,12 +3176,12 @@ async function loadNearbyStations(forceRefresh = false) {
 
   // Smoothly advance bars while waiting for slow network/GPS calls
   const ticker = setInterval(() => {
-    if (progressVal < 88) {
-      progressVal += Math.max(1, (88 - progressVal) * 0.08);
+    if (progressVal < 85) {
+      progressVal = Math.min(85, progressVal + Math.max(0.5, (85 - progressVal) * 0.08));
       setNearbyProgress(progressVal, null, true);
     }
-    if (!fuelDone && fuelProg < 88) {
-      fuelProg += Math.max(1, (88 - fuelProg) * 0.09);
+    if (!fuelDone && fuelProg < 85) {
+      fuelProg = Math.min(85, fuelProg + Math.max(0.5, (85 - fuelProg) * 0.09));
       setSubNearbyProgress("fuel", fuelProg, true);
     }
   }, 250);
