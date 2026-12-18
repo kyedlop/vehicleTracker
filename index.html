@@ -2540,19 +2540,42 @@ function openNavChooser(badgeText, kindLabel, lat, lon, fallbackQuery) {
 
   if (isIOS || isAndroid) {
     let appOpened = false;
-    const onVisibilityChange = () => {
-      if (document.hidden) appOpened = true;
+    let fallbackTimer = null;
+    const startTime = Date.now();
+
+    const markAppOpened = () => {
+      appOpened = true;
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
     };
-    document.addEventListener("visibilitychange", onVisibilityChange, { once: true });
+
+    const onVisibilityChange = () => {
+      if (document.hidden || document.visibilityState === "hidden") markAppOpened();
+    };
+
+    const cleanup = () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", markAppOpened);
+      window.removeEventListener("blur", markAppOpened);
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", markAppOpened);
+    window.addEventListener("blur", markAppOpened);
 
     window.location.href = wazeAppUrl;
 
-    setTimeout(() => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (!appOpened) {
+    fallbackTimer = setTimeout(() => {
+      cleanup();
+      // Sur iOS/Android, si Waze s'ouvre, le timer est souvent retardé ou la page perd le focus :
+      // on ne déclenche l'application par défaut que si rien n'indique un changement d'application.
+      const elapsed = Date.now() - startTime;
+      if (!appOpened && document.visibilityState === "visible" && elapsed < 3500) {
         window.location.href = fallbackUrl;
       }
-    }, 1500);
+    }, 2500);
   } else {
     window.open(fallbackUrl, "_blank", "noopener,noreferrer");
   }
