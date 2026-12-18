@@ -2410,17 +2410,21 @@ function renderFuelDetailsTab() {
   const seasonsLinesHtml = seasons.map(se => {
     const logs = m.calculationFuel.filter(x => x.conso100 !== null && x.conso100 > 0 && getSeasonKeyForDateStr(x.date) === se.key);
     const avg = logs.length ? logs.reduce((a, x) => a + x.conso100, 0) / logs.length : null;
-    const validPriceKmLogs = logs.filter(x => x.dist > 0 && x.cost > 0);
-    const avgPricePerKm = validPriceKmLogs.length
-      ? validPriceKmLogs.reduce((a, x) => a + (x.cost / x.dist), 0) / validPriceKmLogs.length
-      : null;
-    const priceKmText = avgPricePerKm === null ? "" : `(${fmtNum(avgPricePerKm, 2)}${sym}/km)`;
-    const valText = avg === null ? "—" : `${fmtNum(avg, 2)}${consoUnit} (${logs.length})`;
+    // €/km saisonnier pondéré : total carburant / total kilomètres.
+    const validPriceKmLogs = logs.filter(x => Number(x.dist) > 0 && Number(x.cost) > 0);
+    const totalSeasonCost = validPriceKmLogs.reduce((a, x) => a + Number(x.cost || 0), 0);
+    const totalSeasonDistance = validPriceKmLogs.reduce((a, x) => a + Number(x.dist || 0), 0);
+    const avgPricePerKm = totalSeasonDistance > 0 ? totalSeasonCost / totalSeasonDistance : null;
+    const priceKmText = avgPricePerKm === null ? "—" : `${fmtNum(avgPricePerKm, 3)} ${sym}/km`;
+    const valText = avg === null ? "—" : `${fmtNum(avg, 2)} ${consoUnit} (${logs.length})`;
     const current = se.key === currentSeasonKey;
-    const matchName = se.name.match(/^([^\(]+)\(([^\)]+)\)$/);
+    const matchName = se.name.match(/^([^\\(]+)\\(([^\\)]+)\\)$/);
     const seasonLabel = matchName ? matchName[1].trim() : se.name;
-    const seasonDate = matchName ? `(${matchName[2].trim()})` : "";
-    return `<div class="text-[11px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-1.5 py-1" : "text-slate-600 px-1.5 py-0.5"} grid grid-cols-[18px_68px_82px_1fr_auto] items-center gap-1 whitespace-nowrap"><span class="text-center">${se.emoji}</span><span class="font-medium truncate">${seasonLabel}</span><span class="tabular-nums text-slate-500">${seasonDate}</span><span class="tabular-nums text-amber-700 font-medium">${priceKmText}</span><span class="text-slate-800 tabular-nums text-right font-semibold">${valText}</span></div>`;
+    const seasonDate = matchName ? matchName[2].trim() : "";
+    return `<div class="min-w-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] ${current ? "text-blue-800 bg-blue-100 ring-1 ring-blue-300 rounded-md px-2 py-1.5" : "text-slate-600 px-1.5 py-1"}">
+      <span class="min-w-0 flex items-center gap-1"><span>${se.emoji}</span><span class="font-semibold">${seasonLabel}</span><span class="text-slate-400">(${seasonDate})</span></span>
+      <span class="flex flex-wrap items-center justify-end gap-x-2 tabular-nums text-right"><strong class="text-slate-800">${valText}</strong><span class="text-amber-700 font-semibold">${priceKmText}</span></span>
+    </div>`;
   }).join("");
 
   document.getElementById("fuelDetailsKpis").innerHTML = `
@@ -2712,7 +2716,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
             class="text-left text-[11px] font-bold ${btnClass} hover:opacity-80 underline decoration-dotted cursor-pointer truncate min-w-0">
             <span>${escapeHtml(label)}</span>
           </button>
-          <strong class="text-amber-700 text-[11px] tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price)}</strong>
+          <strong class="text-amber-700 text-[11px] tabular-nums text-right whitespace-nowrap">${escapeHtml(item.price || "Prix N/D")}</strong>
           <span class="text-slate-600 text-[11px] tabular-nums text-right whitespace-nowrap">${item.dist.toFixed(1)} km</span>
           <span class="tabular-nums text-right whitespace-nowrap">${diffHtml}</span>
         </div>
@@ -2806,7 +2810,7 @@ async function reverseGeocodeCountryCode(lat, lon) {
 }
 
 async function fetchOverpassNearby(lat, lon, queryFilter, radiusMeters = 5000) {
-  const query = `[out:json][timeout:12];(node${queryFilter}(around:${radiusMeters},${lat},${lon});way${queryFilter}(around:${radiusMeters},${lat},${lon}););out center 40;`;
+  const query = `[out:json][timeout:12];(node${queryFilter}(around:${radiusMeters},${lat},${lon});way${queryFilter}(around:${radiusMeters},${lat},${lon}););out center 100;`;
   const resp = await fetch("https://overpass-api.de/api/interpreter", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
@@ -2855,9 +2859,36 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       }
       parsed.push({ name: label, address, lat: pLat, lon: pLon, priceNum, price: `${priceNum.toFixed(3)} €/L`, dist, majDate });
     }
+    // Complément OpenStreetMap : l'API officielle des prix ne référence pas
+    // toujours toutes les stations (prix E10 absent ou fiche non publiée).
+    // On ajoute donc les stations physiques proches, même sans prix disponible.
+    try {
+      const osmElements = await fetchOverpassNearby(lat, lon, '[amenity=fuel]', 5000);
+      const knownCoords = new Set(parsed.map(x => `${x.lat.toFixed(5)}_${x.lon.toFixed(5)}`));
+      for (const el of osmElements) {
+        const pLat = typeof el.lat === "number" ? el.lat : el?.center?.lat;
+        const pLon = typeof el.lon === "number" ? el.lon : el?.center?.lon;
+        if (typeof pLat !== "number" || typeof pLon !== "number") continue;
+        const dist = haversineKm(lat, lon, pLat, pLon);
+        if (dist > 5) continue;
+        const coordKey = `${pLat.toFixed(5)}_${pLon.toFixed(5)}`;
+        if (knownCoords.has(coordKey)) continue;
+        const tags = el.tags || {};
+        const name = tags.brand || tags.operator || tags.name || "Station-service";
+        const address = [tags["addr:street"], tags["addr:city"]].filter(Boolean).join(", ") || name;
+        parsed.push({
+          name, address, lat: pLat, lon: pLon, dist,
+          priceNum: 999, price: "Prix N/D", majDate: ""
+        });
+        knownCoords.add(coordKey);
+      }
+    } catch (e) {
+      console.warn("Complément OSM stations indisponible", e);
+    }
     if (!parsed.length) return [];
     const byDist = [...parsed].sort((a, b) => a.dist - b.dist || a.priceNum - b.priceNum);
-    const byPrice = [...parsed].sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
+    const byPrice = [...parsed].filter(x => Number.isFinite(x.priceNum) && x.priceNum > 0 && x.priceNum < 900)
+      .sort((a, b) => a.priceNum - b.priceNum || a.dist - b.dist);
     const candidates = [];
     const seen = new Set();
     const pushUnique = (item, badge, badgeClass) => {
@@ -3376,6 +3407,15 @@ function renderExpenseDetailsTab() {
   const exps = m.enrichedExp.map(e => ({ ...e, category: e.category || categorizeExpense(e.info) }));
 
   const count = exps.length;
+  const expenseYearTotals = {};
+  exps.forEach(e => {
+    const year = String(e.date || "").slice(0, 4);
+    if (year) expenseYearTotals[year] = (expenseYearTotals[year] || 0) + Number(e.cost || 0);
+  });
+  const expensePastels = { "2024": "#dcfce7", "2025": "#dbeafe", "2026": "#fef3c7", "2027": "#fce7f3", "2028": "#ede9fe", "2029": "#cffafe" };
+  const expenseYearlyHtml = Object.keys(expenseYearTotals).sort()
+    .map(year => `<span class="inline-flex rounded-lg px-2.5 py-1 mb-1" style="background:${expensePastels[year] || "#e0f2fe"}">${year}: <strong class="ml-1">${fmtEur(expenseYearTotals[year], 2, v)}</strong></span>`)
+    .join(" ") || "Aucune dépense enregistrée";
   const catTotals = {};
   exps.forEach(e => {
     catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.cost || 0);
@@ -3387,6 +3427,10 @@ function renderExpenseDetailsTab() {
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Total des Dépenses</div>
       <div class="text-2xl font-bold text-slate-900">${fmtEur(m.totalExpenses, 2, v)}</div>
       <div class="text-xs text-slate-500 mt-1.5">${count} transaction(s) enregistrée(s)</div>
+      <div class="mt-2 pt-2 border-t border-slate-100">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Répartition par année</div>
+        <div class="text-xs flex flex-wrap gap-1.5">${expenseYearlyHtml}</div>
+      </div>
     </div>
   `;
 
