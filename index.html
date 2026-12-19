@@ -179,6 +179,13 @@
       <!-- ACCÈS RAPIDE -->
       <section id="tab-quick" class="space-y-4">
         <p id="quickUpdated" class="text-xs text-slate-500 text-left"></p>
+        <div id="vehicleGpsCard" class="bg-white rounded-2xl px-3 py-2 shadow-xs border border-slate-200">
+          <div class="flex items-center gap-2">
+            <button id="saveVehicleGpsBtn" type="button" onclick="saveActiveVehicleGpsPosition()" class="flex-1 min-w-0 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 px-3 py-2 text-xs font-semibold text-left cursor-pointer">📍 Enregistrer la position GPS du véhicule</button>
+            <button id="navigateToVehicleGpsBtn" type="button" onclick="navigateToActiveVehicleGpsPosition()" aria-label="Itinéraire piéton vers le véhicule" title="Me guider à pied vers mon véhicule" class="shrink-0 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-2 text-lg cursor-pointer">🧭</button>
+          </div>
+          <div id="vehicleGpsStatus" class="text-[10px] text-slate-500 mt-1 px-1">Connectez-vous pour enregistrer une position par véhicule.</div>
+        </div>
         <div id="quickNearbyEnergyCard" class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200">
           <div>
             <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
@@ -2418,9 +2425,10 @@ function renderFuelDetailsTab() {
     if (avg === null || !rankedSeasonValues.length) return "bg-slate-100 text-slate-700";
     const rank = rankedSeasonValues.indexOf(avg);
     const count = rankedSeasonValues.length;
-    if (count === 1 || rank === count - 1) return "text-rose-700"; // consommation la plus élevée
-    if (rank === 0) return "text-emerald-700"; // consommation la plus faible
-    return rank === 1 ? "text-orange-700" : "text-orange-400";
+    if (count === 1 || rank === count - 1) return "text-red-700"; // consommation la plus élevée
+    if (rank === 0) return "text-green-700"; // consommation la plus faible
+    if (rank === count - 2) return "text-orange-600"; // deuxième consommation la plus élevée
+    return "text-yellow-600"; // niveau intermédiaire
   };
   const seasonsLinesHtml = seasonStats.map(se => {
     const current = se.key === currentSeasonKey;
@@ -2639,7 +2647,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
   }
 
   if (!fuelItems || !fuelItems.length) {
-    fuelBox.innerHTML = `<div class="text-slate-400 italic">Aucune station ouverte trouvée jusqu’à 50 km.</div><div class="text-[10px] text-slate-400 pt-1"><a class="underline decoration-dotted" href="https://www.viamichelin.fr/cartes-plans/stations-service/france/grand_est/marne/reims-51100" target="_blank" rel="noopener noreferrer">Consulter ViaMichelin – stations de Reims</a></div>`;
+    fuelBox.innerHTML = `<div class="text-slate-400 italic">Aucune station ouverte trouvée jusqu’à 50 km.</div>`;
     return;
   }
 
@@ -2680,7 +2688,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     // Surlignage en vert pastel sur la ligne dont le surcoût calculé en euros est le plus bas
     const isBestTotalCost = minExtraCost !== null && Number.isFinite(item.extraCost) && Math.abs(item.extraCost - minExtraCost) < 0.004;
 
-    const rawName = (item.name || item.address || "Station").trim();
+    const rawName = (item.name || "Station indépendante").trim();
     const label = rawName.length > 26 ? rawName.slice(0, 25) + "…" : rawName;
 
     const rowBgClass = isBestTotalCost
@@ -2730,7 +2738,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
       </div>`;
   };
 
-  fuelBox.innerHTML = sortedItems.map(item => renderRow(item)).join("") + `<div class="text-[10px] text-slate-400 pt-1"><a class="underline decoration-dotted" href="https://www.viamichelin.fr/cartes-plans/stations-service/france/grand_est/marne/reims-51100" target="_blank" rel="noopener noreferrer">Consulter aussi ViaMichelin – stations de Reims</a></div>`;
+  fuelBox.innerHTML = sortedItems.map(item => renderRow(item)).join("");
 }
 
 
@@ -2906,6 +2914,22 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   finally { clearTimeout(timer); }
 }
 
+function normalizeFuelStationBrand(values) {
+  const raw = values.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  if (!raw) return "Station indépendante";
+  const rules = [
+    [/e\.?\s*leclerc|leclerc/i, "E.Leclerc"],
+    [/totalenergies|total access|total express|\btotal\b/i, "TotalEnergies"],
+    [/carrefour/i, "Carrefour"], [/cora/i, "Cora"], [/shell/i, "Shell"],
+    [/esso/i, "Esso"], [/intermarch[ée]/i, "Intermarché"], [/super\s*u|\bsystème\s*u/i, "Super U"],
+    [/avia/i, "Avia"], [/el[aá]n/i, "Elan"], [/bp\b|british petroleum/i, "BP"],
+    [/relais des belges/i, "Relais des Belges"], [/eni|agip/i, "Eni"]
+  ];
+  for (const [pattern, brand] of rules) if (pattern.test(raw)) return brand;
+  // Ne jamais remplacer l'enseigne par le quartier ou l'adresse.
+  return raw.split(/[|,;]/)[0].trim() || "Station indépendante";
+}
+
 async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
   const MAX_RADIUS_KM = 50;
   const parsed = [];
@@ -2919,7 +2943,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     if (knownCoords.has(key)) {
       const existing = parsed.find(x => coordKey(x) === key);
       if (existing) {
-        if ((!existing.name || existing.name === existing.address || existing.name === "Station-service") && item.name) existing.name = item.name;
+        if ((!existing.name || existing.name === "Station indépendante" || existing.name === "Station-service") && item.name) existing.name = item.name;
         if ((!Number.isFinite(existing.priceNum) || existing.priceNum >= 900) && Number.isFinite(item.priceNum) && item.priceNum < 900) {
           existing.priceNum = item.priceNum; existing.price = item.price; existing.majDate = item.majDate || existing.majDate;
         }
@@ -2954,7 +2978,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
           const hasPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0;
           const priceNum = hasPrice ? parsedPrice : 999;
           const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-          const label = r.enseigne || r.marque || r.nom || r.ville || address;
+          const label = normalizeFuelStationBrand([r.enseigne, r.marque, r.nom_enseigne, r.nom]);
           const rawMaj = r[usedLabel === "E10" ? "e10_maj" : (fInfo.priceKey.replace("_prix", "_maj"))] || r.e10_maj || r.sp95_maj || r.sp98_maj || r.gazole_maj || "";
           let majDate = "";
           if (rawMaj) { const dt = new Date(rawMaj); if (!Number.isNaN(dt.getTime())) majDate = `${String(dt.getDate()).padStart(2,"0")}.${String(dt.getMonth()+1).padStart(2,"0")}.${dt.getFullYear()}`; }
@@ -2986,7 +3010,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       if (!stationIsOpenFromOsm(tags)) continue;
       const brandText = [tags.brand, tags.operator, tags.name].filter(Boolean).join(" ");
       const isLeclerc = /leclerc/i.test(brandText);
-      const name = tags.brand || tags.name || tags.operator || "Station-service";
+      const name = normalizeFuelStationBrand([tags.brand, tags.operator, tags.name]);
       const address = [tags["addr:street"], tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ") || name;
       addStation({ name, address, lat: pLat, lon: pLon, priceNum: 999, price: "Prix N/D", majDate: "", source: "OpenStreetMap", isLeclerc, isOpen: true, radiusKm });
     }
@@ -3540,6 +3564,84 @@ function renderExpenseDetailsTab() {
   });
 }
 
+function renderVehicleGpsControls() {
+  const v = getActiveVehicle();
+  const saveBtn = document.getElementById("saveVehicleGpsBtn");
+  const navBtn = document.getElementById("navigateToVehicleGpsBtn");
+  const status = document.getElementById("vehicleGpsStatus");
+  if (!saveBtn || !navBtn || !status) return;
+  const saved = v?.vehicleGpsPosition;
+  const connected = !!(supabaseUser && currentUser);
+  saveBtn.disabled = !connected || !v;
+  saveBtn.classList.toggle("opacity-50", !connected || !v);
+  saveBtn.classList.toggle("cursor-not-allowed", !connected || !v);
+  navBtn.disabled = !saved || !Number.isFinite(Number(saved.lat)) || !Number.isFinite(Number(saved.lon));
+  navBtn.classList.toggle("opacity-40", navBtn.disabled);
+  navBtn.classList.toggle("cursor-not-allowed", navBtn.disabled);
+  if (!v) status.textContent = "Aucun véhicule sélectionné.";
+  else if (!connected) status.textContent = "Connectez-vous pour enregistrer la position GPS de ce véhicule.";
+  else if (saved) {
+    const dt = saved.savedAt ? new Date(saved.savedAt) : null;
+    status.textContent = `Position enregistrée pour ${v.name || "ce véhicule"}${dt && !Number.isNaN(dt.getTime()) ? " le " + dt.toLocaleString("fr-FR") : ""}.`;
+  } else status.textContent = `Aucune position enregistrée pour ${v.name || "ce véhicule"}.`;
+}
+
+function saveActiveVehicleGpsPosition() {
+  const v = getActiveVehicle();
+  if (!supabaseUser || !currentUser) {
+    showToast("Connectez-vous pour enregistrer la position GPS du véhicule.", "error");
+    return;
+  }
+  if (!v) { showToast("Aucun véhicule sélectionné.", "error"); return; }
+  if (!navigator.geolocation?.getCurrentPosition) {
+    showToast("La géolocalisation n'est pas disponible sur cet appareil.", "error");
+    return;
+  }
+  const btn = document.getElementById("saveVehicleGpsBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "📍 Localisation en cours…"; }
+  navigator.geolocation.getCurrentPosition(position => {
+    const active = getActiveVehicle();
+    if (!active || active.id !== v.id) {
+      if (btn) btn.textContent = "📍 Enregistrer la position GPS du véhicule";
+      renderVehicleGpsControls();
+      return;
+    }
+    // Une seule position courante par véhicule : chaque enregistrement remplace la précédente.
+    active.vehicleGpsPosition = {
+      lat: Number(position.coords.latitude),
+      lon: Number(position.coords.longitude),
+      accuracy: Number.isFinite(position.coords.accuracy) ? Math.round(position.coords.accuracy) : null,
+      savedAt: new Date().toISOString()
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    scheduleSupabaseSave();
+    if (btn) btn.textContent = "📍 Enregistrer la position GPS du véhicule";
+    renderVehicleGpsControls();
+    showToast("Position GPS du véhicule enregistrée.", "success");
+  }, error => {
+    if (btn) btn.textContent = "📍 Enregistrer la position GPS du véhicule";
+    renderVehicleGpsControls();
+    const messages = { 1: "Autorisez l'accès à la position GPS.", 2: "Position GPS introuvable.", 3: "La localisation a expiré. Réessayez." };
+    showToast(messages[error.code] || "Impossible d'enregistrer la position GPS.", "error");
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+
+function navigateToActiveVehicleGpsPosition() {
+  const v = getActiveVehicle();
+  const saved = v?.vehicleGpsPosition;
+  if (!saved || !Number.isFinite(Number(saved.lat)) || !Number.isFinite(Number(saved.lon))) {
+    showToast("Aucune position GPS n'est enregistrée pour ce véhicule.", "error");
+    return;
+  }
+  const destination = `${Number(saved.lat)},${Number(saved.lon)}`;
+  // Lien universel Google Maps : ouvre l'application si installée, avec itinéraire piéton.
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=walking&dir_action=navigate`;
+  window.location.href = url;
+}
+
+window.saveActiveVehicleGpsPosition = saveActiveVehicleGpsPosition;
+window.navigateToActiveVehicleGpsPosition = navigateToActiveVehicleGpsPosition;
+
 function renderQuickAccess() {
   const v = getActiveVehicle();
   const updated = document.getElementById("quickUpdated");
@@ -3602,6 +3704,7 @@ function renderQuickAccess() {
     } }
   }
   if (!v.saleDate) renderQuickMarketValuation(v, m); else { const market = document.getElementById("quickMarketValuationCard"); if (market) { market.innerHTML = ""; market.classList.add("hidden"); } }
+  renderVehicleGpsControls();
   loadNearbyStations(false);
 }
 
