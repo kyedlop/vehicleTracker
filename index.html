@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="AutoTrack" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>AutoTrack</title>
+  <title>AutoTrack — Suivi Automobile & Valeur</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
@@ -183,7 +183,7 @@
           <div class="flex items-center gap-2">
             <button id="saveVehicleGpsBtn" type="button" onclick="saveActiveVehicleGpsPosition()" class="flex-1 min-w-0 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 px-3 py-2 text-xs font-semibold text-left cursor-pointer">📍 Garer ici</button>
             <button id="shareVehicleGpsBtn" type="button" onclick="shareActiveVehicleGpsPosition()" aria-label="Partager la position du véhicule" title="Partager la position du véhicule" class="shrink-0 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 px-3 py-2 text-lg cursor-pointer">📤</button>
-            <button id="deleteVehicleGpsBtn" type="button" onclick="deleteActiveVehicleGpsPosition()" aria-label="Supprimer la position GPS enregistrée" title="Supprimer la position enregistrée" class="shrink-0 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2 text-lg cursor-pointer" disabled>🗑️</button>
+            <button id="deleteVehicleGpsBtn" type="button" onclick="deleteActiveVehicleGpsPosition()" aria-label="Supprimer la position GPS enregistrée" title="Supprimer la position enregistrée" class="hidden shrink-0 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2 text-lg cursor-pointer">🗑️</button>
           </div>
           <div id="vehicleGpsStatus" class="hidden text-[10px] text-slate-500 mt-1 px-1"></div>
         </div>
@@ -2662,13 +2662,13 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
     .filter(p => Number.isFinite(p) && p > 0 && p < 900);
   const minPrice = validPrices.length ? Math.min(...validPrices) : null;
 
-  // 2) Calcul du surcoût réel pour chaque station : (prix - prixMin) * 20 L + (distance * coût/km)
+  // 2) Calcul du surcoût réel pour chaque station : (prix - prixMin) * 20 L + (2 * distance aller * coût/km)
   const enrichedItems = fuelItems.map(item => {
     const priceNum = Number(item.priceNum);
     const dist = Number(item.dist) || 0;
     const hasValidPrice = Number.isFinite(priceNum) && priceNum > 0 && priceNum < 900;
     const priceDiffPart = (hasValidPrice && minPrice !== null) ? (priceNum - minPrice) * 20 : 0;
-    const distCostPart = dist * avgCostPerKm;
+    const distCostPart = 2 * dist * avgCostPerKm; // coût du trajet aller-retour
     const extraCost = hasValidPrice ? (priceDiffPart + distCostPart) : Infinity;
     return { ...item, dist, priceNum, hasValidPrice, priceDiffPart, distCostPart, extraCost };
   });
@@ -2720,7 +2720,7 @@ function renderNearbyLinesInDOM(fuelItems, errorMsg = "") {
         dateHtml = `<span class="${dateColorClass}">(${escapeHtml(item.majDate)})</span> `;
       }
       formulaHtml = `<div class="text-[10px] text-slate-500 px-1.5 pb-1 -mt-0.5 tabular-nums truncate">
-        ${dateHtml}(${item.priceNum.toFixed(3)}€ - ${minPrice.toFixed(3)}€) x 20L + (${item.dist.toFixed(1)}km x ${avgCostPerKm.toFixed(2)}€)
+        ${dateHtml}(${item.priceNum.toFixed(3)}€ - ${minPrice.toFixed(3)}€) x 20L + (2 x ${item.dist.toFixed(1)}km x ${avgCostPerKm.toFixed(2)}€)
       </div>`;
     }
 
@@ -3572,9 +3572,8 @@ function renderVehicleGpsControls() {
   shareBtn.disabled = !hasSaved;
   shareBtn.classList.toggle("opacity-40", !hasSaved);
   shareBtn.classList.toggle("cursor-not-allowed", !hasSaved);
+  deleteBtn.classList.toggle("hidden", !hasSaved);
   deleteBtn.disabled = !hasSaved || !connected;
-  deleteBtn.classList.toggle("opacity-40", !hasSaved || !connected);
-  deleteBtn.classList.toggle("cursor-not-allowed", !hasSaved || !connected);
   status.classList.add("hidden");
   status.textContent = "";
 }
@@ -3612,20 +3611,6 @@ function saveActiveVehicleGpsPosition() {
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
 
-function navigateToActiveVehicleGpsPosition() {
-  const v = getActiveVehicle();
-  const saved = v?.vehicleGpsPosition;
-  if (!saved || !Number.isFinite(Number(saved.lat)) || !Number.isFinite(Number(saved.lon))) {
-    showToast("Aucune position GPS n'est enregistrée pour ce véhicule.", "error");
-    return;
-  }
-  const destination = `${Number(saved.lat)},${Number(saved.lon)}`;
-  // Google Maps URL explicitly requests walking directions; on mobile it opens
-  // the installed Google Maps app when available, otherwise the web version.
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=walking&dir_action=navigate`;
-  window.location.href = url;
-}
-
 async function shareActiveVehicleGpsPosition() {
   const v = getActiveVehicle();
   const saved = v?.vehicleGpsPosition;
@@ -3636,31 +3621,23 @@ async function shareActiveVehicleGpsPosition() {
   const destination = `${Number(saved.lat)},${Number(saved.lon)}`;
   const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`;
   const vehicleName = v.name || "mon véhicule";
-  const message = `Position GPS de ${vehicleName} : ${url}`;
+  const shareData = {
+    title: `Position de ${vehicleName}`,
+    text: `Voici la position de ${vehicleName} :`,
+    url
+  };
   try {
-    // navigator.share must be invoked directly from the user's tap. Putting the
-    // complete URL in text works consistently with WhatsApp, Messages/iMessage and SMS.
-    if (typeof navigator.share === "function") {
-      await navigator.share({ title: `Position de ${vehicleName}`, text: message });
-      return;
+    if (navigator.share) {
+      await navigator.share(shareData);
+    } else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(`${shareData.text} ${url}`);
+      showToast("Lien de position copié. Vous pouvez le partager par WhatsApp, iMessage ou SMS.", "success");
+    } else {
+      window.prompt("Copiez ce lien pour partager la position du véhicule :", `${shareData.text} ${url}`);
     }
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(message);
-      showToast("Lien copié. Vous pouvez le coller dans WhatsApp, iMessage ou un SMS.", "success");
-      return;
-    }
-    window.prompt("Copiez ce message pour partager la position du véhicule :", message);
   } catch (error) {
-    if (error?.name === "AbortError") return;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(message);
-        showToast("Lien copié. Vous pouvez le coller dans WhatsApp, iMessage ou un SMS.", "success");
-      } else {
-        window.prompt("Copiez ce message pour partager la position du véhicule :", message);
-      }
-    } catch (_) {
-      window.prompt("Copiez ce message pour partager la position du véhicule :", message);
+    if (error?.name !== "AbortError") {
+      showToast("Impossible d'ouvrir le partage. Réessayez.", "error");
     }
   }
 }
@@ -3681,7 +3658,6 @@ function deleteActiveVehicleGpsPosition() {
 
 window.saveActiveVehicleGpsPosition = saveActiveVehicleGpsPosition;
 window.shareActiveVehicleGpsPosition = shareActiveVehicleGpsPosition;
-window.navigateToActiveVehicleGpsPosition = navigateToActiveVehicleGpsPosition;
 window.deleteActiveVehicleGpsPosition = deleteActiveVehicleGpsPosition;
 
 function renderQuickAccess() {
