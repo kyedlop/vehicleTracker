@@ -2928,7 +2928,14 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
     if (knownCoords.has(key)) {
       const existing = parsed.find(x => coordKey(x) === key);
       if (existing) {
-        if ((!existing.name || existing.name === "Station indépendante" || existing.name === "Station-service") && item.name) existing.name = item.name;
+        const isGeneric = (n, addr) => !n || n === "Station indépendante" || n === "Station-service" || (addr && n.trim().toLowerCase() === addr.trim().toLowerCase()) || (existing.city && n.trim().toLowerCase() === existing.city.trim().toLowerCase());
+        const existingGeneric = isGeneric(existing.name, existing.address);
+        const itemGeneric = isGeneric(item.name, item.address);
+        if (item.name && (!itemGeneric && existingGeneric)) {
+          existing.name = item.name;
+        } else if (existingGeneric && item.name && !isGeneric(item.name, item.address)) {
+          existing.name = item.name;
+        }
         if ((!Number.isFinite(existing.priceNum) || existing.priceNum >= 900) && Number.isFinite(item.priceNum) && item.priceNum < 900) {
           existing.priceNum = item.priceNum; existing.price = item.price; existing.majDate = item.majDate || existing.majDate;
         }
@@ -2963,11 +2970,12 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
           const hasPrice = rawPrice !== null && rawPrice !== undefined && rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0;
           const priceNum = hasPrice ? parsedPrice : 999;
           const address = [r.adresse, r.ville].filter(Boolean).join(", ") || `Station #${r.id || ""}`;
-          const label = r.enseigne || r.marque || r.nom || r.ville || address;
+          const rawBrand = (r.enseigne || r.marque || r.nom || "").trim();
+          const label = rawBrand || "Station-service";
           const rawMaj = r[usedLabel === "E10" ? "e10_maj" : (fInfo.priceKey.replace("_prix", "_maj"))] || r.e10_maj || r.sp95_maj || r.sp98_maj || r.gazole_maj || "";
           let majDate = "";
           if (rawMaj) { const dt = new Date(rawMaj); if (!Number.isNaN(dt.getTime())) majDate = `${String(dt.getDate()).padStart(2,"0")}.${String(dt.getMonth()+1).padStart(2,"0")}.${dt.getFullYear()}`; }
-          addStation({ name: label, address, lat: pLat, lon: pLon, priceNum, price: hasPrice ? `${priceNum.toFixed(3)} €/L` : "Prix N/D", majDate, source: "Données officielles", isOpen: true, radiusKm, isLeclerc: /leclerc/i.test(`${label} ${address}`) });
+          addStation({ name: label, city: r.ville || "", address, lat: pLat, lon: pLon, priceNum, price: hasPrice ? `${priceNum.toFixed(3)} €/L` : "Prix N/D", majDate, source: "Données officielles", isOpen: true, radiusKm, isLeclerc: /leclerc/i.test(`${label} ${address}`) });
         }
       } catch (e) { console.warn(`Base officielle indisponible à ${radiusKm} km.`, e); }
     }
@@ -2997,7 +3005,7 @@ async function fetchNearbyFuelStations(lat, lon, v, countryCode) {
       const isLeclerc = /leclerc/i.test(brandText);
       const name = tags.brand || tags.name || tags.operator || "Station-service";
       const address = [tags["addr:street"], tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ") || name;
-      addStation({ name, address, lat: pLat, lon: pLon, priceNum: 999, price: "Prix N/D", majDate: "", source: "OpenStreetMap", isLeclerc, isOpen: true, radiusKm });
+      addStation({ name, city: tags["addr:city"] || "", address, lat: pLat, lon: pLon, priceNum: 999, price: "Prix N/D", majDate: "", source: "OpenStreetMap", isLeclerc, isOpen: true, radiusKm });
     }
 
     if (parsed.length > beforeCount) break;
