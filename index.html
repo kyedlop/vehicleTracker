@@ -363,6 +363,117 @@ th.extra-income-hdr.is-actual-current{
   white-space:nowrap;
 }
 
+/* Lignes d'objectifs / provisions d'investissement (retraits graduels) */
+.goal-section{
+  margin-top:6px;
+  padding-top:5px;
+  border-top:1px dashed #cbd5e1;
+}
+.goal-list{display:grid;gap:3px}
+.goal-row{
+  display:grid;
+  grid-template-columns:minmax(78px,1fr) 62px 58px 18px;
+  gap:3px;
+  align-items:center;
+  width:100%;
+  font-variant-numeric:tabular-nums;
+}
+.goal-row input{
+  padding:2px 4px;
+  font-size:10.5px;
+  border-radius:5px;
+  border:1px solid #d5dfef;
+  background:#fff;
+  color:#1e293b;
+  width:100%;
+  min-width:0;
+}
+.goal-row input.goal-num{text-align:right}
+.goal-row .goal-rem{
+  text-align:right;
+  font-size:10px;
+  font-weight:600;
+  color:var(--lav-ink);
+  white-space:nowrap;
+}
+.goal-del{
+  padding:0!important;
+  min-width:16px!important;
+  height:16px!important;
+  font-size:10px!important;
+  line-height:1!important;
+  border-radius:4px!important;
+  background:var(--red)!important;
+  color:var(--red-ink)!important;
+  justify-self:end;
+}
+.goal-footer{
+  display:grid;
+  grid-template-columns:minmax(78px,1fr) 62px 58px 18px;
+  gap:3px;
+  align-items:center;
+  width:100%;
+  margin-top:4px;
+  font-variant-numeric:tabular-nums;
+}
+.goal-footer-left{
+  grid-column:1 / 2;
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.goal-add-btn{
+  padding:2px 7px!important;
+  font-size:10.5px!important;
+  border-radius:6px!important;
+  background:var(--lav)!important;
+  color:var(--lav-ink)!important;
+  font-weight:700!important;
+}
+.goal-total-lbl{
+  font-size:10px;
+  font-weight:700;
+  color:var(--lav-ink);
+  white-space:nowrap;
+}
+.goal-total{
+  text-align:right;
+  font-size:10.5px;
+  font-weight:700;
+  color:var(--peach-ink);
+  white-space:nowrap;
+}
+.goal-hint{
+  font-size:9.5px;
+  color:var(--muted);
+  text-align:left;
+  margin-top:2px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.goal-auto-btn{
+  padding:1px 5px!important;
+  font-size:9.5px!important;
+  border-radius:4px!important;
+  background:var(--blue)!important;
+  color:var(--blue-ink)!important;
+  font-weight:600!important;
+}
+.forecast-table .goal-row,
+.forecast-table .goal-footer{
+  grid-template-columns:minmax(78px,1fr) 62px 58px 18px;
+  gap:2px;
+}
+.forecast-table .goal-row input{
+  padding:2px 3px;
+  font-size:10px;
+}
+.forecast-table .goal-total,
+.forecast-table .goal-total-lbl{
+  font-size:10px;
+}
+
 /* Contraste des lignes paires dans l'onglet Catégorie */
 table.compact-table tbody tr:nth-child(even) td{
   background:#e6ecf8;
@@ -811,6 +922,36 @@ function extraIncomeTotal(monthId){
   const list=ensureExtraIncomes(monthId);
   return list.reduce((a,x)=>a+(num(x.qty)*num(x.amount)),0);
 }
+
+function ensureInvestmentGoals(monthId){
+  if(!data) return [];
+  data.investmentGoals=data.investmentGoals||{};
+  if(!Array.isArray(data.investmentGoals[monthId])){
+    data.investmentGoals[monthId]=[];
+  }
+  return data.investmentGoals[monthId];
+}
+function investmentGoalsTotal(monthId){
+  const list=ensureInvestmentGoals(monthId);
+  return list.reduce((a,x)=>a+num(x.amount),0);
+}
+function autoFillBienpreterFromSolde(monthId){
+  const list=ensureExtraIncomes(monthId);
+  let bp=list.find(it=>String(it.label||'').trim().toLowerCase()==='bienpreter.com');
+  if(!bp){
+    bp={label:'Bienpreter.com',qty:1,amount:0};
+    list.push(bp);
+  }
+  // Solde sans Bienpreter.com, en tenant compte des provisions projets/vacances du mois
+  const otherExtra=list.reduce((a,x)=>x===bp?a:a+(num(x.qty)*num(x.amount)),0);
+  const goalsNeed=investmentGoalsTotal(monthId);
+  const rawSolde=netSalary(monthId)+otherExtra-provisionsTotal(monthId)-goalsNeed;
+  const needed=rawSolde<0 ? Math.round((-rawSolde)*100)/100 : 0;
+  bp.qty=1;
+  bp.amount=needed;
+  save();
+  render();
+}
 function netSalary(id){return num(salaryFor(id).netAPayer)}
 function monthOptions(selId, includeSelIfPast=false){
   const allMs=months();
@@ -1161,6 +1302,29 @@ function suiviBudget(isForecast=false){
                 <span class="ei-total">${fmt(eiSum)}</span>
                 <span></span>
               </div>
+              ${(()=>{
+                const gItems=ensureInvestmentGoals(m.id);
+                const gSum=investmentGoalsTotal(m.id);
+                return `<div class="goal-section">
+                  <div class="goal-list">
+                    ${gItems.map((g,gidx)=>`<div class="goal-row">
+                      <input type="text" data-goal-month="${esc(m.id)}" data-goal-idx="${gidx}" data-goal-field="label" value="${esc(g.label)}" placeholder="Projet (ex. Vacances)" title="Projet / Provision d'investissement">
+                      <input type="number" class="goal-num" step="0.01" data-goal-month="${esc(m.id)}" data-goal-idx="${gidx}" data-goal-field="target" value="${g.target!==undefined&&g.target!==''?num(g.target).toFixed(2):''}" placeholder="Cible €" title="Montant cible total (optionnel)">
+                      <input type="number" class="goal-num" step="0.01" data-goal-month="${esc(m.id)}" data-goal-idx="${gidx}" data-goal-field="amount" value="${num(g.amount).toFixed(2)}" title="Montant prévu ce mois-ci (€)">
+                      <button type="button" class="goal-del" data-goal-del="${esc(m.id)}" data-goal-idx="${gidx}" title="Supprimer le projet">×</button>
+                    </div>`).join('')}
+                  </div>
+                  <div class="goal-footer">
+                    <div class="goal-footer-left">
+                      <button type="button" class="goal-add-btn" data-goal-add="${esc(m.id)}" title="Ajouter un projet / provision (vacances, voiture…)">+</button>
+                      <span class="goal-total-lbl">Projets :</span>
+                    </div>
+                    <button type="button" class="goal-auto-btn" data-bp-autofill="${esc(m.id)}" title="Calculer automatiquement le retrait Bienpreter.com pour équilibrer le Solde à 0 €">⇄ BP</button>
+                    <span class="goal-total">${gSum>0.004?'−':''}${fmt(Math.abs(gSum))}</span>
+                    <span></span>
+                  </div>
+                </div>`;
+              })()}
             </th>`;
           }).join('')}
         </tr>
@@ -1172,7 +1336,7 @@ function suiviBudget(isForecast=false){
             const s=salaryFor(m.id);
             const pasVal=num(s.prelevementSource);
             const mutVal=num(s.mutuelle);
-            const soldeVal=netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id);
+            const soldeVal=netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id)-investmentGoalsTotal(m.id);
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
@@ -1987,6 +2151,34 @@ function wire(){
     list.splice(idx,1);
     save();
     render();
+  }));
+
+  document.querySelectorAll('[data-goal-month]').forEach(inp=>inp.addEventListener('change',()=>{
+    const mid=inp.dataset.goalMonth, idx=Number(inp.dataset.goalIdx), field=inp.dataset.goalField;
+    const list=ensureInvestmentGoals(mid);
+    if(!list[idx]) return;
+    if(field==='label') list[idx].label=inp.value;
+    else if(field==='target') list[idx].target=inp.value===''?'':Math.round((Number(String(inp.value).replace(',','.'))||0)*100)/100;
+    else list[idx].amount=Math.round((Number(String(inp.value).replace(',','.'))||0)*100)/100;
+    save();
+    render();
+  }));
+  document.querySelectorAll('[data-goal-add]').forEach(btn=>btn.addEventListener('click',()=>{
+    const mid=btn.dataset.goalAdd;
+    const list=ensureInvestmentGoals(mid);
+    list.push({label:'',target:'',amount:0});
+    save();
+    render();
+  }));
+  document.querySelectorAll('[data-goal-del]').forEach(btn=>btn.addEventListener('click',()=>{
+    const mid=btn.dataset.goalDel, idx=Number(btn.dataset.goalIdx);
+    const list=ensureInvestmentGoals(mid);
+    list.splice(idx,1);
+    save();
+    render();
+  }));
+  document.querySelectorAll('[data-bp-autofill]').forEach(btn=>btn.addEventListener('click',()=>{
+    autoFillBienpreterFromSolde(btn.dataset.bpAutofill);
   }));
   document.querySelectorAll('[data-add-expense]').forEach(b=>b.addEventListener('click',()=>addCategoryExpense(b.dataset.addExpense)));
   $('#saveSalary')?.addEventListener('click',saveSalary);
