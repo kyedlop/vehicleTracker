@@ -3674,8 +3674,15 @@ function navigateToActiveVehicleGpsPosition() {
   }
   const lat = Number(saved.lat);
   const lon = Number(saved.lon);
-  const label = v.name || "Mon véhicule";
-  openNavChooser(label, "Véhicule garé", lat, lon, `${lat},${lon}`);
+  const destination = `${lat},${lon}`;
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=walking`;
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    window.location.href = url;
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }
 
 window.saveActiveVehicleGpsPosition = saveActiveVehicleGpsPosition;
