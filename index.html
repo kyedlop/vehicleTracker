@@ -3562,14 +3562,16 @@ function renderVehicleGpsControls() {
   if (hasSaved) {
     saveBtn.textContent = `🚶 Naviguer vers ${v.name || "mon véhicule"}`;
     saveBtn.onclick = navigateToActiveVehicleGpsPosition;
+    saveBtn.ondblclick = saveActiveVehicleGpsPosition;
   } else {
     saveBtn.textContent = "📍 Garer ici";
     saveBtn.onclick = saveActiveVehicleGpsPosition;
+    saveBtn.ondblclick = saveActiveVehicleGpsPosition;
   }
   saveBtn.disabled = !connected || !v;
   saveBtn.classList.toggle("opacity-50", !connected || !v);
   saveBtn.classList.toggle("cursor-not-allowed", !connected || !v);
-  shareBtn.disabled = !hasSaved;
+  shareBtn.disabled = false;
   shareBtn.classList.toggle("opacity-40", !hasSaved);
   shareBtn.classList.toggle("cursor-not-allowed", !hasSaved);
   deleteBtn.classList.toggle("hidden", !hasSaved);
@@ -3626,18 +3628,25 @@ async function shareActiveVehicleGpsPosition() {
     text: `Voici la position de ${vehicleName} :`,
     url
   };
+  const fallbackCopy = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareData.text} ${url}`);
+        showToast("Lien de position copié. Vous pouvez le partager par WhatsApp, iMessage ou SMS.", "success");
+        return;
+      }
+    } catch {}
+    window.prompt("Copiez ce lien pour partager la position du véhicule :", `${shareData.text} ${url}`);
+  };
   try {
     if (navigator.share) {
       await navigator.share(shareData);
-    } else if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(`${shareData.text} ${url}`);
-      showToast("Lien de position copié. Vous pouvez le partager par WhatsApp, iMessage ou SMS.", "success");
     } else {
-      window.prompt("Copiez ce lien pour partager la position du véhicule :", `${shareData.text} ${url}`);
+      await fallbackCopy();
     }
   } catch (error) {
     if (error?.name !== "AbortError") {
-      showToast("Impossible d'ouvrir le partage. Réessayez.", "error");
+      await fallbackCopy();
     }
   }
 }
@@ -3656,7 +3665,21 @@ function deleteActiveVehicleGpsPosition() {
   showToast("Position GPS supprimée.", "success");
 }
 
+function navigateToActiveVehicleGpsPosition() {
+  const v = getActiveVehicle();
+  const saved = v?.vehicleGpsPosition;
+  if (!saved || !Number.isFinite(Number(saved.lat)) || !Number.isFinite(Number(saved.lon))) {
+    showToast("Aucune position GPS n'est enregistrée pour ce véhicule.", "error");
+    return;
+  }
+  const lat = Number(saved.lat);
+  const lon = Number(saved.lon);
+  const label = v.name || "Mon véhicule";
+  openNavChooser(label, "Véhicule garé", lat, lon, `${lat},${lon}`);
+}
+
 window.saveActiveVehicleGpsPosition = saveActiveVehicleGpsPosition;
+window.navigateToActiveVehicleGpsPosition = navigateToActiveVehicleGpsPosition;
 window.shareActiveVehicleGpsPosition = shareActiveVehicleGpsPosition;
 window.deleteActiveVehicleGpsPosition = deleteActiveVehicleGpsPosition;
 
